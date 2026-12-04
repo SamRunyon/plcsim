@@ -45,7 +45,7 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .mini-switch { width: 28px; text-align: center; font-size: 8px; font-weight: 600; }
 .mini-led { width: 11px; height: 11px; border-radius: 50%; background: #333; margin: 1px auto; border: 1px solid #666; }
 .mini-led.on { background: #2ecc71; }
-textarea { width: 100%; height: 280px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 11px; box-sizing: border-box; white-space: pre; }
+textarea { width: 100%; height: 260px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
 .st-view { width: 100%; height: 100px; background: #0f1116; color: #9cf; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; white-space: pre; overflow: auto; }
 .ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 150px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
 .contact-true { color: #4caf50; font-weight: bold; }
@@ -63,7 +63,7 @@ textarea { width: 100%; height: 280px; background: #0f1116; color: #a8e6a8; bord
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Load Ladder now applies HOA and your edits • ScadaToolbox</div>
+<div class="subtitle">Load Ladder now executes what you write • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -123,27 +123,25 @@ textarea { width: 100%; height: 280px; background: #0f1116; color: #a8e6a8; bord
   </div>
 
   <div class="card">
-    <h2>Edit Ladder Logic (text rungs)</h2>
+    <h2>Edit Logic (then Load Ladder)</h2>
     <textarea id="ladderEditor">
-// Textual Ladder - edit then Load Ladder
-// Add Auto_Mode (HOA) on the seal-in rung to require Auto
+// Edit these lines then click Load Ladder
+// These are the actual rungs that run
 
-| Start_PB  Stop_PB  Enable_SW  EStop_Latched  Auto_Mode  Motor_Run
-|----] [----]/[----] [-------------]/[--------] [--------( )-----|
-| Motor_Run
-|----] [----------------------------------------------------------|
+Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched && Auto_Mode;
+Run_Lamp = Motor_Run;
+Fault = EStop_Latched;
+Warning = Auto_Mode && !Motor_Run;
 
-| Motor_Run                          Run_Lamp
-|----] [----------------------------( )-----|
+// Force motor on when analog high
+if (AI_Run > 70) Motor_Run = true;
 
-| EStop_Latched                      Fault
-|----] [-----------------( )-----|
+// Force motor off when analog low
+if (AI_Run < 30) Motor_Run = false;
 
-| AI_Run > 70                        Motor_Run
-|----[>]----------------------------( )-----|
-
-| AI_Run < 30                        Motor_Stop
-|----[<]----------------------------( )-----|
+DO_1 = Motor_Run;
+DO_3 = Run_Lamp;
+DO_6 = Fault;
     </textarea>
     <button class="btn btn-start" onclick="loadLogic()">Load Ladder</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
@@ -166,7 +164,6 @@ let monitorWindow = null;
 const DI_COUNT = 8;
 const DO_COUNT = 8;
 let aiRunDir = 1;
-let currentLogic = '';
 
 function initTags() {
   tags.Start_PB = false;
@@ -202,43 +199,10 @@ function buildIO() {
   }
 }
 
-function parseLadder(text) {
-  const lower = text.toLowerCase();
-  let logic = [];
-
-  let sealIn = '(Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched';
-  if (lower.includes('auto_mode') && lower.includes('motor_run')) {
-    sealIn += ' && Auto_Mode';
-  }
-  logic.push('Motor_Run = ' + sealIn + ';');
-
-  logic.push('Run_Lamp = Motor_Run;');
-  logic.push('Fault = EStop_Latched;');
-  logic.push('DO_1 = Motor_Run;');
-  logic.push('DO_3 = Run_Lamp;');
-  logic.push('DO_6 = Fault;');
-  logic.push('Motor_Stop = false;');
-
-  if (lower.includes('ai_run > 70') && lower.includes('motor_run')) {
-    logic.push('if (AI_Run > 70) Motor_Run = true;');
-  }
-  if (lower.includes('ai_run < 30') && lower.includes('motor_stop')) {
-    logic.push('if (AI_Run < 30) { Motor_Stop = true; Motor_Run = false; }');
-  }
-  if (lower.includes('ai_1 > 90') && lower.includes('auto_mode')) {
-    logic.push('Fault = Fault || (AI_1 > 90 && Auto_Mode);');
-  }
-  if (lower.includes('warning')) {
-    logic.push('Warning = Auto_Mode && !Motor_Run;');
-  }
-
-  return logic.join('\n');
-}
-
 function toStructuredText(code) {
   return code
     .split('\n')
-    .filter(line => line.includes('=') && !line.trim().startsWith('//'))
+    .filter(line => (line.includes('=') || line.includes('if')) && !line.trim().startsWith('//'))
     .map(line => line
       .replace(/=/g, ':=')
       .replace(/\|\|/g, 'OR')
@@ -271,7 +235,7 @@ function renderLadder() {
 | AI_Run > 70                        <span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>
 |----[>]----------------------------( )-----|
 
-| AI_Run < 30                        <span class="${tags.Motor_Stop?'coil-on':'coil-off'}">Motor_Stop</span>
+| AI_Run < 30                        <span class="${tags.Motor_Run?'coil-off':'coil-on'}">Motor_Run</span>
 |----[<]----------------------------( )-----|
 `;
   document.getElementById('ladderDisplay').innerHTML = html;
@@ -294,7 +258,8 @@ function renderLadder() {
 }
 
 function updateST() {
-  document.getElementById('stView').textContent = toStructuredText(currentLogic);
+  const code = document.getElementById('ladderEditor').value;
+  document.getElementById('stView').textContent = toStructuredText(code);
 }
 
 function updateModeStatus(name, isOn) {
@@ -382,11 +347,13 @@ function scan() {
 }
 
 function loadLogic() {
-  const ladderText = document.getElementById('ladderEditor').value;
-  currentLogic = parseLadder(ladderText);
+  const code = document.getElementById('ladderEditor').value;
+  const execCode = code.split('\n')
+    .filter(line => (line.includes('=') || line.includes('if')) && !line.trim().startsWith('//'))
+    .join('\n');
   try {
-    logicFn = function() { with (tags) { eval(currentLogic); } };
-    document.getElementById('error').textContent = 'Ladder loaded. HOA and edits applied.';
+    logicFn = function() { with (tags) { eval(execCode); } };
+    document.getElementById('error').textContent = 'Ladder loaded and running.';
     updateST();
     scan();
   } catch (e) {
@@ -402,10 +369,7 @@ function openMonitor() {
   }
 }
 
-document.getElementById('ladderEditor').addEventListener('input', () => {
-  currentLogic = parseLadder(document.getElementById('ladderEditor').value);
-  updateST();
-});
+document.getElementById('ladderEditor').addEventListener('input', updateST);
 
 initTags();
 buildIO();
