@@ -24,8 +24,12 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .pb.stop { background: #e74c3c; }
 .selectors { display: flex; gap: 14px; justify-content: center; margin: 10px 0; align-items: center; flex-wrap: wrap; }
 .selector { text-align: center; font-size: 9px; font-weight: 700; }
-.knob { width: 32px; height: 32px; background: #444; border-radius: 50%; margin: 3px auto; border: 3px solid #222; position: relative; cursor: pointer; }
-.knob::after { content: ''; position: absolute; width: 3px; height: 10px; background: #ddd; top: 3px; left: 14px; }
+.knob { width: 36px; height: 36px; background: #555; border-radius: 50%; margin: 3px auto; border: 3px solid #222; position: relative; cursor: pointer; transition: 0.2s; }
+.knob.on { background: #27ae60; }
+.knob::after { content: ''; position: absolute; width: 3px; height: 12px; background: #ddd; top: 4px; left: 16px; }
+.mode-status { font-size: 10px; font-weight: bold; margin-top: 2px; }
+.mode-status.on { color: #27ae60; }
+.mode-status.off { color: #e74c3c; }
 .estop { width: 58px; height: 58px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 8px; color: #222; cursor: pointer; text-align: center; }
 .reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 7px 9px; font-weight: bold; cursor: pointer; font-size: 9px; }
 .analog-section { margin-top: 10px; background: #ddd; border-radius: 6px; padding: 8px; }
@@ -59,7 +63,7 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Control Panel Left • PLC Logic Right • Continuous Analog • ScadaToolbox</div>
+<div class="subtitle">Control Panel Left • PLC Logic Right • Auto Mode Status • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -80,8 +84,16 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
         <div class="indicator"><span class="tag-label">Power</span><br><div class="light blue on"></div></div>
       </div>
       <div class="selectors">
-        <div class="selector"><span class="tag-label">Auto_Mode</span><br><div class="knob" onclick="toggleTag('Auto_Mode')"></div></div>
-        <div class="selector"><span class="tag-label">Remote</span><br><div class="knob" onclick="toggleTag('Remote')"></div></div>
+        <div class="selector">
+          <span class="tag-label">Auto_Mode</span><br>
+          <div class="knob" id="knob_Auto" onclick="toggleTag('Auto_Mode')"></div>
+          <div class="mode-status off" id="status_Auto">OFF</div>
+        </div>
+        <div class="selector">
+          <span class="tag-label">Remote</span><br>
+          <div class="knob" id="knob_Remote" onclick="toggleTag('Remote')"></div>
+          <div class="mode-status off" id="status_Remote">OFF</div>
+        </div>
         <div class="estop" onclick="estop()"><span class="tag-label">EStop</span><br>EMERGENCY<br>STOP</div>
         <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
       </div>
@@ -218,6 +230,16 @@ function updateST() {
   document.getElementById('stView').textContent = toStructuredText(code);
 }
 
+function updateModeStatus(name, isOn) {
+  const knob = document.getElementById('knob_' + name);
+  const status = document.getElementById('status_' + name);
+  if (knob) knob.classList.toggle('on', isOn);
+  if (status) {
+    status.textContent = isOn ? 'ON' : 'OFF';
+    status.className = 'mode-status ' + (isOn ? 'on' : 'off');
+  }
+}
+
 function updatePanel() {
   document.getElementById('light_Start').classList.toggle('on', tags.Start_PB);
   document.getElementById('light_Stop').classList.toggle('on', !tags.Stop_PB);
@@ -229,6 +251,8 @@ function updatePanel() {
   document.getElementById('ai3val').textContent = tags.AI_3;
   document.getElementById('aiRunVal').textContent = Math.round(tags.AI_Run);
   document.getElementById('scans').textContent = scanCount;
+  updateModeStatus('Auto', tags.Auto_Mode);
+  updateModeStatus('Remote', tags.Remote);
   for (let i = 1; i <= DI_COUNT; i++) {
     const el = document.getElementById('di_led_' + i);
     if (el) el.classList.toggle('on', tags['DI_' + i]);
@@ -260,7 +284,6 @@ function esdReset() {
 }
 
 function scan() {
-  // Continuous running analog 0-100
   tags.AI_Run += aiRunDir * 0.8;
   if (tags.AI_Run >= 100) { tags.AI_Run = 100; aiRunDir = -1; }
   if (tags.AI_Run <= 0) { tags.AI_Run = 0; aiRunDir = 1; }
