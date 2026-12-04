@@ -7,7 +7,7 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #12141a; color: #e8e8e8; margin: 0; padding: 16px; }
 h1 { color: #ff6b35; margin: 0 0 8px 0; font-size: 1.6rem; }
 .subtitle { color: #888; margin-bottom: 16px; }
-.layout { display: grid; grid-template-columns: 320px 1fr 480px; gap: 16px; }
+.layout { display: grid; grid-template-columns: 320px 1fr 520px; gap: 16px; }
 @media (max-width: 1300px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #1e2128; border-radius: 10px; padding: 16px; border: 1px solid #333; }
 h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #ffb86b; }
@@ -25,9 +25,11 @@ h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #ffb86b; }
 .btn-start { background: #4caf50; }
 .btn-stop { background: #f44336; }
 .btn-neutral { background: #555; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 320px; overflow-y: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
-.rung-active { background: rgba(76, 175, 80, 0.2); color: #4caf50; }
-.rung-inactive { color: #888; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 340px; overflow: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
+.contact-true { color: #4caf50; font-weight: bold; }
+.contact-false { color: #666; }
+.coil-on { color: #4caf50; font-weight: bold; }
+.coil-off { color: #888; }
 .status { font-size: 13px; color: #aaa; margin-top: 8px; }
 .scan { color: #ff6b35; font-weight: bold; }
 label { display: block; margin: 8px 0 4px; font-size: 13px; }
@@ -37,7 +39,7 @@ input[type=range] { width: 100%; }
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Authentic Ladder View • Tag-based • Live Follow • ScadaToolbox</div>
+<div class="subtitle">Authentic Ladder • Live Contact Highlighting • Tag-based • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -82,21 +84,6 @@ const tags = {};
 let scanCount = 0;
 const SCAN_MS = 100;
 let monitorWindow = null;
-
-const rungs = [
-  {
-    text: "| Start_PB          Stop_PB          Enable_SW          Motor_Run\n|----] [------------]/[--------------] [-----------------( )-----|\n| Motor_Run\n|----] [---------------------------------------------------------|",
-    active: () => tags.Motor_Run
-  },
-  {
-    text: "| Motor_Run                              Run_Lamp\n|----] [----------------------------------( )-----|",
-    active: () => tags.Run_Lamp
-  },
-  {
-    text: "| Speed_SP > 90     Auto_Mode            Fault\n|----[>]-------------] [------------------( )-----|",
-    active: () => tags.Fault
-  }
-];
 
 function initTags() {
   tags.Start_PB = false;
@@ -144,20 +131,44 @@ function setTag(name, value) {
   scan();
 }
 
+function highlightTag(name, isXIC = true) {
+  const val = tags[name];
+  const trueState = isXIC ? val : !val;
+  const cls = trueState ? 'contact-true' : 'contact-false';
+  return `<span class="${cls}">${name}</span>`;
+}
+
 function renderLadder() {
-  let html = '';
-  rungs.forEach(rung => {
-    const cls = rung.active() ? 'rung-active' : 'rung-inactive';
-    html += `<div class="${cls}">${rung.text.replace(/</g,'&lt;')}</div>\n\n`;
-  });
+  const speedTrue = tags.Speed_SP > 90;
+  const speedCls = speedTrue ? 'contact-true' : 'contact-false';
+
+  const html = `
+<div>
+| ${highlightTag('Start_PB')}          ${highlightTag('Stop_PB', false)}          ${highlightTag('Enable_SW')}          <span class="${tags.Motor_Run ? 'coil-on' : 'coil-off'}">Motor_Run</span>
+|----] [------------]/[--------------] [-----------------( )-----|
+| ${highlightTag('Motor_Run')}
+|----] [---------------------------------------------------------|
+</div>
+
+<div>
+| ${highlightTag('Motor_Run')}                              <span class="${tags.Run_Lamp ? 'coil-on' : 'coil-off'}">Run_Lamp</span>
+|----] [----------------------------------( )-----|
+</div>
+
+<div>
+| <span class="${speedCls}">Speed_SP &gt; 90</span>     ${highlightTag('Auto_Mode')}            <span class="${tags.Fault ? 'coil-on' : 'coil-off'}">Fault</span>
+|----[&gt;]-------------] [------------------( )-----|
+</div>
+`;
+
   document.getElementById('ladderDisplay').innerHTML = html;
   if (monitorWindow && !monitorWindow.closed) {
-    monitorWindow.document.body.innerHTML = `<pre style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:20px;">${html}</pre>`;
+    monitorWindow.document.body.innerHTML = `<div style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:20px;white-space:pre;">${html}</div>`;
   }
 }
 
 function openMonitor() {
-  monitorWindow = window.open('', 'PLC_Ladder', 'width=700,height=800');
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=720,height=820');
   if (monitorWindow) {
     monitorWindow.document.title = 'Live ControlLogix Ladder';
     renderLadder();
