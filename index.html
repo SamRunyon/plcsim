@@ -7,7 +7,7 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; }
-.layout { display: grid; grid-template-columns: 440px 1fr; gap: 16px; }
+.layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
 h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
@@ -19,12 +19,20 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .light.red.on { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
 .light.yellow.on { background: #f1c40f; box-shadow: 0 0 8px #f1c40f; }
 .light.blue.on { background: #3498db; box-shadow: 0 0 8px #3498db; }
+.pb { width: 50px; height: 28px; border: none; border-radius: 4px; font-weight: bold; font-size: 10px; cursor: pointer; color: white; }
+.pb.start { background: #27ae60; }
+.pb.stop { background: #e74c3c; }
 .selectors { display: flex; gap: 16px; justify-content: center; margin: 10px 0; align-items: center; flex-wrap: wrap; }
 .selector { text-align: center; font-size: 10px; font-weight: 600; }
 .knob { width: 34px; height: 34px; background: #444; border-radius: 50%; margin: 4px auto; border: 3px solid #222; position: relative; cursor: pointer; }
 .knob::after { content: ''; position: absolute; width: 3px; height: 11px; background: #ddd; top: 4px; left: 15px; }
 .estop { width: 60px; height: 60px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 9px; color: #222; cursor: pointer; }
 .reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 8px 10px; font-weight: bold; cursor: pointer; font-size: 10px; }
+.analog-section { margin-top: 12px; background: #ddd; border-radius: 6px; padding: 8px; }
+.analog-section h3 { margin: 0 0 6px 0; font-size: 11px; text-align: center; }
+.analog-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.analog-knob { width: 90px; text-align: center; font-size: 10px; }
+.analog-knob input { width: 80px; }
 .io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .io-section { background: #ddd; border-radius: 6px; padding: 6px; }
 .io-section h3 { margin: 0 0 4px 0; font-size: 10px; text-align: center; }
@@ -32,9 +40,9 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .mini-switch { width: 24px; text-align: center; font-size: 8px; }
 .mini-led { width: 11px; height: 11px; border-radius: 50%; background: #333; margin: 1px auto; border: 1px solid #666; }
 .mini-led.on { background: #2ecc71; }
-textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
-.st-view { width: 100%; height: 140px; background: #0f1116; color: #9cf; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; white-space: pre; overflow: auto; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 160px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
+textarea { width: 100%; height: 180px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
+.st-view { width: 100%; height: 120px; background: #0f1116; color: #9cf; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; white-space: pre; overflow: auto; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 140px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
 .contact-true { color: #4caf50; font-weight: bold; }
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
@@ -49,15 +57,21 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Edit Ladder Rungs → Live ST + Execution • Industrial Panel • ScadaToolbox</div>
+<div class="subtitle">4 Analog Knobs • Start/Stop Pushbuttons • Editable Ladder • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
     <h2>Control Panel</h2>
     <div class="panel-box">
       <div class="top-lights">
-        <div class="indicator">START<br><div class="light green" id="light_Start"></div></div>
-        <div class="indicator">STOP<br><div class="light red" id="light_Stop"></div></div>
+        <div class="indicator">START<br>
+          <button class="pb start" onmousedown="setTag('Start_PB', true)" onmouseup="setTag('Start_PB', false)" ontouchstart="setTag('Start_PB', true)" ontouchend="setTag('Start_PB', false)">START</button>
+          <div class="light green" id="light_Start"></div>
+        </div>
+        <div class="indicator">STOP<br>
+          <button class="pb stop" onmousedown="setTag('Stop_PB', false)" onmouseup="setTag('Stop_PB', true)" ontouchstart="setTag('Stop_PB', false)" ontouchend="setTag('Stop_PB', true)">STOP</button>
+          <div class="light red" id="light_Stop"></div>
+        </div>
         <div class="indicator">WARNING<br><div class="light yellow" id="light_Warning"></div></div>
         <div class="indicator">RUNNING<br><div class="light green" id="light_Running"></div></div>
         <div class="indicator">FAULT<br><div class="light red" id="light_Fault"></div></div>
@@ -68,6 +82,15 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
         <div class="selector">LOCAL<br>REMOTE<div class="knob" onclick="toggleTag('Remote')"></div></div>
         <div class="estop" onclick="estop()">EMERGENCY<br>STOP</div>
         <button class="reset-btn" onclick="esdReset()">ESD<br>RESET</button>
+      </div>
+      <div class="analog-section">
+        <h3>ANALOG INPUTS (0-100)</h3>
+        <div class="analog-row">
+          <div class="analog-knob">AI_1<br><input type="range" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
+          <div class="analog-knob">AI_2<br><input type="range" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
+          <div class="analog-knob">AI_3<br><input type="range" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
+          <div class="analog-knob">AI_4<br><input type="range" min="0" max="100" value="10" oninput="setTag('AI_4', parseInt(this.value))"><span id="ai4val">10</span></div>
+        </div>
       </div>
       <div class="io-grid">
         <div class="io-section"><h3>DIGITAL INPUTS</h3><div class="switch-row" id="diRow"></div></div>
@@ -80,13 +103,13 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
   <div class="card">
     <h2>Edit Ladder Logic</h2>
     <textarea id="ladderEditor">
-// Edit the ladder rungs below (simple text format)
-// Each assignment line becomes a rung
-
+// Edit ladder rungs here
 Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
 Run_Lamp = Motor_Run;
-Fault = EStop_Latched || (Speed_SP > 90 && Auto_Mode);
+Fault = EStop_Latched || (AI_1 > 90 && Auto_Mode);
 Warning = Auto_Mode && !Motor_Run;
+// Example analog compare
+High_Level = AI_2 > 70;
     </textarea>
     <button class="btn btn-start" onclick="loadLogic()">Load Ladder</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
@@ -121,7 +144,11 @@ function initTags() {
   tags.Run_Lamp = false;
   tags.Fault = false;
   tags.Warning = false;
-  tags.Speed_SP = 50;
+  tags.High_Level = false;
+  tags.AI_1 = 50;
+  tags.AI_2 = 25;
+  tags.AI_3 = 75;
+  tags.AI_4 = 10;
   tags.Start_Timer = { EN: false, TT: false, DN: false, ACC: 0, PRE: 5000 };
   for (let i = 1; i <= DI_COUNT; i++) tags['DI_' + i] = false;
   for (let i = 1; i <= DO_COUNT; i++) tags['DO_' + i] = false;
@@ -189,6 +216,10 @@ function updatePanel() {
   document.getElementById('light_Warning').classList.toggle('on', tags.Warning);
   document.getElementById('light_Running').classList.toggle('on', tags.Motor_Run);
   document.getElementById('light_Fault').classList.toggle('on', tags.Fault || tags.EStop_Latched);
+  document.getElementById('ai1val').textContent = tags.AI_1;
+  document.getElementById('ai2val').textContent = tags.AI_2;
+  document.getElementById('ai3val').textContent = tags.AI_3;
+  document.getElementById('ai4val').textContent = tags.AI_4;
   document.getElementById('scans').textContent = scanCount;
   for (let i = 1; i <= DI_COUNT; i++) {
     const el = document.getElementById('di_led_' + i);
@@ -201,7 +232,7 @@ function updatePanel() {
   tags.DO_1 = tags.Motor_Run;
   tags.DO_3 = tags.Run_Lamp;
   tags.DO_6 = tags.Fault || tags.EStop_Latched;
-  tags.DO_8 = tags.Auto_Mode;
+  tags.DO_8 = tags.High_Level;
 }
 
 function setTag(name, value) { tags[name] = value; scan(); }
