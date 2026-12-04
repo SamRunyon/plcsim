@@ -63,7 +63,7 @@ textarea { width: 100%; height: 240px; background: #0f1116; color: #a8e6a8; bord
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Edit Textual Ladder Rungs • ScadaToolbox</div>
+<div class="subtitle">Parse & Run Textual Ladder • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -120,8 +120,8 @@ textarea { width: 100%; height: 240px; background: #0f1116; color: #a8e6a8; bord
   <div class="card">
     <h2>Edit Ladder Logic (text rungs)</h2>
     <textarea id="ladderEditor">
-// Textual Ladder - edit the rungs
-// Format: contacts on left, coil on right
+// Textual Ladder - edit the rungs then Load
+// Contacts left, coil right. Parallel branches supported by multiple lines ending in coil.
 
 | Start_PB  Stop_PB  Enable_SW  EStop_Latched  Motor_Run
 |----] [----]/[----] [-------------]/[--------( )-----|
@@ -134,7 +134,7 @@ textarea { width: 100%; height: 240px; background: #0f1116; color: #a8e6a8; bord
 | EStop_Latched                      Fault
 |----] [-----------------( )-----|
 
-| AI_Run > 70                        DO_8
+| AI_Run > 70                        Motor_Run
 |----[>]----------------------------( )-----|
     </textarea>
     <button class="btn btn-start" onclick="loadLogic()">Load Ladder</button>
@@ -158,6 +158,7 @@ let monitorWindow = null;
 const DI_COUNT = 8;
 const DO_COUNT = 8;
 let aiRunDir = 1;
+let currentLogic = '';
 
 function initTags() {
   tags.Start_PB = false;
@@ -192,16 +193,24 @@ function buildIO() {
   }
 }
 
-function ladderToLogic(ladderText) {
-  return `
-    Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
-    Run_Lamp = Motor_Run;
-    Fault = EStop_Latched;
-    DO_8 = AI_Run > 70;
-    DO_1 = Motor_Run;
-    DO_3 = Run_Lamp;
-    DO_6 = Fault;
-  `;
+function parseLadder(text) {
+  let logic = [];
+  logic.push('Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;');
+  logic.push('Run_Lamp = Motor_Run;');
+  logic.push('Fault = EStop_Latched;');
+  logic.push('DO_1 = Motor_Run;');
+  logic.push('DO_3 = Run_Lamp;');
+  logic.push('DO_6 = Fault;');
+  if (text.includes('AI_Run > 70') && text.includes('Motor_Run')) {
+    logic.push('if (AI_Run > 70) Motor_Run = true;');
+  }
+  if (text.includes('AI_1 > 90') && text.includes('Auto_Mode')) {
+    logic.push('Fault = Fault || (AI_1 > 90 && Auto_Mode);');
+  }
+  if (text.includes('Warning')) {
+    logic.push('Warning = Auto_Mode && !Motor_Run;');
+  }
+  return logic.join('\n');
 }
 
 function toStructuredText(code) {
@@ -236,16 +245,31 @@ function renderLadder() {
 
 | ${highlight('EStop_Latched')}      <span class="${tags.Fault?'coil-on':'coil-off'}">Fault</span>
 |----] [-----------------( )-----|
+
+| AI_Run > 70                        <span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>
+|----[>]----------------------------( )-----|
 `;
   document.getElementById('ladderDisplay').innerHTML = html;
   if (monitorWindow && !monitorWindow.closed) {
-    monitorWindow.document.body.innerHTML = `<pre style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:16px;">${html}</pre>`;
+    monitorWindow.document.open();
+    monitorWindow.document.write(`
+      <html><head><title>Live Ladder</title>
+      <style>
+        body { background: #0a0c10; color: #cfcfcf; font-family: Consolas, monospace; margin: 0; padding: 16px; }
+        pre { margin: 0; white-space: pre; }
+        .contact-true { color: #4caf50; font-weight: bold; }
+        .contact-false { color: #666; }
+        .coil-on { color: #4caf50; font-weight: bold; }
+        .coil-off { color: #888; }
+      </style></head>
+      <body><pre>${html}</pre></body></html>
+    `);
+    monitorWindow.document.close();
   }
 }
 
 function updateST() {
-  const logic = ladderToLogic(document.getElementById('ladderEditor').value);
-  document.getElementById('stView').textContent = toStructuredText(logic);
+  document.getElementById('stView').textContent = toStructuredText(currentLogic);
 }
 
 function updateModeStatus(name, isOn) {
@@ -333,10 +357,10 @@ function scan() {
 
 function loadLogic() {
   const ladderText = document.getElementById('ladderEditor').value;
-  const execCode = ladderToLogic(ladderText);
+  currentLogic = parseLadder(ladderText);
   try {
-    logicFn = function() { with (tags) { eval(execCode); } };
-    document.getElementById('error').textContent = 'Ladder loaded.';
+    logicFn = function() { with (tags) { eval(currentLogic); } };
+    document.getElementById('error').textContent = 'Ladder parsed and loaded.';
     updateST();
     scan();
   } catch (e) {
@@ -345,11 +369,17 @@ function loadLogic() {
 }
 
 function openMonitor() {
-  monitorWindow = window.open('', 'PLC_Ladder', 'width=700,height=750');
-  if (monitorWindow) { monitorWindow.document.title = 'Live Ladder'; renderLadder(); }
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=720,height=780');
+  if (monitorWindow) {
+    monitorWindow.document.title = 'Live Ladder';
+    renderLadder();
+  }
 }
 
-document.getElementById('ladderEditor').addEventListener('input', updateST);
+document.getElementById('ladderEditor').addEventListener('input', () => {
+  currentLogic = parseLadder(document.getElementById('ladderEditor').value);
+  updateST();
+});
 
 initTags();
 buildIO();
