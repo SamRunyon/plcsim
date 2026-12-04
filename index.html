@@ -33,6 +33,7 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .analog-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .analog-knob { width: 95px; text-align: center; font-size: 9px; font-weight: 700; }
 .analog-knob input { width: 80px; }
+.running-analog { background: #e8f5e9; border-radius: 6px; padding: 6px; margin-top: 6px; text-align: center; font-weight: 700; font-size: 11px; }
 .io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .io-section { background: #ddd; border-radius: 6px; padding: 6px; }
 .io-section h3 { margin: 0 0 4px 0; font-size: 10px; text-align: center; font-weight: 700; }
@@ -58,7 +59,7 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Control Panel Left • PLC Logic Right • Real PLC Behavior • ScadaToolbox</div>
+<div class="subtitle">Control Panel Left • PLC Logic Right • Continuous Analog • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -85,12 +86,15 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
         <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
       </div>
       <div class="analog-section">
-        <h3>ANALOG INPUTS (REAL tags)</h3>
+        <h3>ANALOG INPUTS</h3>
         <div class="analog-row">
-          <div class="analog-knob"><span class="tag-label">AI_1</span><br><input type="range" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
-          <div class="analog-knob"><span class="tag-label">AI_2</span><br><input type="range" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
-          <div class="analog-knob"><span class="tag-label">AI_3</span><br><input type="range" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
-          <div class="analog-knob"><span class="tag-label">AI_4</span><br><input type="range" min="0" max="100" value="10" oninput="setTag('AI_4', parseInt(this.value))"><span id="ai4val">10</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_1</span> (manual)<br><input type="range" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_2</span> (manual)<br><input type="range" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_3</span> (manual)<br><input type="range" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
+        </div>
+        <div class="running-analog">
+          <span class="tag-label">AI_Run</span> (continuous 0-100)<br>
+          <strong id="aiRunVal">0</strong>
         </div>
       </div>
       <div class="io-grid">
@@ -104,17 +108,16 @@ textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; bord
   <div class="card">
     <h2>PLC Logic</h2>
     <textarea id="ladderEditor">
-// Explicitly control outputs in the ladder (real PLC behavior)
+// Explicit outputs + continuous analog
 Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
 Run_Lamp = Motor_Run;
 Fault = EStop_Latched || (AI_1 > 90 && Auto_Mode);
 Warning = Auto_Mode && !Motor_Run;
 
-// Digital Outputs - you must write them
 DO_1 = Motor_Run;
 DO_3 = Run_Lamp;
 DO_6 = Fault;
-DO_8 = AI_2 > 70;
+DO_8 = AI_Run > 70;
     </textarea>
     <button class="btn btn-start" onclick="loadLogic()">Load Ladder</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
@@ -136,6 +139,7 @@ const SCAN_MS = 100;
 let monitorWindow = null;
 const DI_COUNT = 8;
 const DO_COUNT = 8;
+let aiRunDir = 1;
 
 function initTags() {
   tags.Start_PB = false;
@@ -152,7 +156,7 @@ function initTags() {
   tags.AI_1 = 50;
   tags.AI_2 = 25;
   tags.AI_3 = 75;
-  tags.AI_4 = 10;
+  tags.AI_Run = 0;
   tags.Start_Timer = { EN: false, TT: false, DN: false, ACC: 0, PRE: 5000 };
   for (let i = 1; i <= DI_COUNT; i++) tags['DI_' + i] = false;
   for (let i = 1; i <= DO_COUNT; i++) tags['DO_' + i] = false;
@@ -223,7 +227,7 @@ function updatePanel() {
   document.getElementById('ai1val').textContent = tags.AI_1;
   document.getElementById('ai2val').textContent = tags.AI_2;
   document.getElementById('ai3val').textContent = tags.AI_3;
-  document.getElementById('ai4val').textContent = tags.AI_4;
+  document.getElementById('aiRunVal').textContent = Math.round(tags.AI_Run);
   document.getElementById('scans').textContent = scanCount;
   for (let i = 1; i <= DI_COUNT; i++) {
     const el = document.getElementById('di_led_' + i);
@@ -233,7 +237,6 @@ function updatePanel() {
     const el = document.getElementById('do_led_' + i);
     if (el) el.classList.toggle('on', tags['DO_' + i]);
   }
-  // No automatic DO mappings — outputs only change if written in the ladder
 }
 
 function setTag(name, value) { tags[name] = value; scan(); }
@@ -257,6 +260,11 @@ function esdReset() {
 }
 
 function scan() {
+  // Continuous running analog 0-100
+  tags.AI_Run += aiRunDir * 0.8;
+  if (tags.AI_Run >= 100) { tags.AI_Run = 100; aiRunDir = -1; }
+  if (tags.AI_Run <= 0) { tags.AI_Run = 0; aiRunDir = 1; }
+
   if (logicFn) {
     try {
       logicFn();
