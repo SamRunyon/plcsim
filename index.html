@@ -7,48 +7,49 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; }
-.layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
+.layout { display: grid; grid-template-columns: 460px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
 h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
-.panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 16px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
-.top-lights { display: flex; gap: 10px; justify-content: space-around; margin-bottom: 14px; flex-wrap: wrap; }
-.indicator { text-align: center; font-size: 11px; font-weight: 600; }
-.light { width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; border: 3px solid #555; background: #333; }
-.light.green.on { background: #2ecc71; box-shadow: 0 0 10px #2ecc71; }
-.light.red.on { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; }
-.light.yellow.on { background: #f1c40f; box-shadow: 0 0 10px #f1c40f; }
-.light.blue.on { background: #3498db; box-shadow: 0 0 10px #3498db; }
-.selectors { display: flex; gap: 20px; justify-content: center; margin: 12px 0; align-items: center; flex-wrap: wrap; }
-.selector { text-align: center; font-size: 11px; font-weight: 600; }
-.knob { width: 36px; height: 36px; background: #444; border-radius: 50%; margin: 6px auto; border: 3px solid #222; position: relative; cursor: pointer; }
-.knob::after { content: ''; position: absolute; width: 4px; height: 12px; background: #ddd; top: 4px; left: 16px; }
-.estop { width: 64px; height: 64px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; color: #222; cursor: pointer; }
-.reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 8px 12px; font-weight: bold; cursor: pointer; font-size: 11px; }
-.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.io-section { background: #ddd; border-radius: 6px; padding: 8px; }
-.io-section h3 { margin: 0 0 6px 0; font-size: 11px; text-align: center; }
-.switch-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-.mini-switch { width: 26px; text-align: center; font-size: 8px; }
-.mini-led { width: 12px; height: 12px; border-radius: 50%; background: #333; margin: 2px auto; border: 1px solid #666; }
+.panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 14px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
+.top-lights { display: flex; gap: 8px; justify-content: space-around; margin-bottom: 12px; flex-wrap: wrap; }
+.indicator { text-align: center; font-size: 10px; font-weight: 600; }
+.light { width: 30px; height: 30px; border-radius: 50%; margin: 3px auto; border: 3px solid #555; background: #333; }
+.light.green.on { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+.light.red.on { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+.light.yellow.on { background: #f1c40f; box-shadow: 0 0 8px #f1c40f; }
+.light.blue.on { background: #3498db; box-shadow: 0 0 8px #3498db; }
+.selectors { display: flex; gap: 16px; justify-content: center; margin: 10px 0; align-items: center; flex-wrap: wrap; }
+.selector { text-align: center; font-size: 10px; font-weight: 600; }
+.knob { width: 34px; height: 34px; background: #444; border-radius: 50%; margin: 4px auto; border: 3px solid #222; position: relative; cursor: pointer; }
+.knob::after { content: ''; position: absolute; width: 3px; height: 11px; background: #ddd; top: 4px; left: 15px; }
+.estop { width: 60px; height: 60px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 9px; color: #222; cursor: pointer; }
+.reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 8px 10px; font-weight: bold; cursor: pointer; font-size: 10px; }
+.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.io-section { background: #ddd; border-radius: 6px; padding: 6px; }
+.io-section h3 { margin: 0 0 4px 0; font-size: 10px; text-align: center; }
+.switch-row { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.mini-switch { width: 24px; text-align: center; font-size: 8px; }
+.mini-led { width: 11px; height: 11px; border-radius: 50%; background: #333; margin: 1px auto; border: 1px solid #666; }
 .mini-led.on { background: #2ecc71; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 10px; height: 220px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
-textarea { width: 100%; height: 180px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
+textarea, .st-view { width: 100%; height: 160px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
+.st-view { height: 140px; color: #9cf; white-space: pre; overflow: auto; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 180px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
 .contact-true { color: #4caf50; font-weight: bold; }
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
 .coil-off { color: #888; }
-.btn { padding: 7px 12px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
+.btn { padding: 6px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
 .btn-start { background: #4caf50; }
 .btn-neutral { background: #555; }
 .status { font-size: 12px; color: #aaa; margin-top: 6px; }
 .scan { color: #ff6b35; font-weight: bold; }
-#error { color: #f44336; font-size: 12px; margin-top: 6px; }
+#error { color: #f44336; font-size: 12px; margin-top: 4px; }
 </style>
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Editable Logic • Industrial Panel • ESD Reset • Live Ladder • ScadaToolbox</div>
+<div class="subtitle">Edit Logic → Live Structured Text + Ladder • Industrial Panel • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -77,25 +78,21 @@ textarea { width: 100%; height: 180px; background: #0f1116; color: #a8e6a8; bord
   </div>
 
   <div class="card">
-    <h2>Edit PLC Logic</h2>
+    <h2>Edit Logic (expressions)</h2>
     <textarea id="logicCode">
-// Editable ControlLogix-style logic
-// Use tag names directly. EStop_Latched blocks the motor until ESD Reset.
-
 Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
-
 Run_Lamp = Motor_Run;
-
 Fault = EStop_Latched || (Speed_SP > 90 && Auto_Mode);
-
 Warning = Auto_Mode && !Motor_Run;
     </textarea>
     <button class="btn btn-start" onclick="loadLogic()">Load Logic</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder</button>
-    <button class="btn btn-neutral" onclick="resetController()">Full Reset</button>
     <div id="error"></div>
 
-    <h2 style="margin-top:14px;">Live Ladder</h2>
+    <h2 style="margin-top:12px;">Structured Text (auto-generated)</h2>
+    <div class="st-view" id="stView"></div>
+
+    <h2 style="margin-top:12px;">Live Ladder</h2>
     <div class="ladder" id="ladderDisplay"></div>
   </div>
 </div>
@@ -117,7 +114,6 @@ function initTags() {
   tags.Remote = false;
   tags.EStop = false;
   tags.EStop_Latched = false;
-  tags.ESD_Reset = false;
   tags.Motor_Run = false;
   tags.Run_Lamp = false;
   tags.Fault = false;
@@ -138,6 +134,16 @@ function buildIO() {
   for (let i = 1; i <= DO_COUNT; i++) {
     doo.innerHTML += `<div class="mini-switch">${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
   }
+}
+
+function toStructuredText(code) {
+  return code
+    .replace(/=/g, ':=')
+    .replace(/\|\|/g, 'OR')
+    .replace(/&&/g, 'AND')
+    .replace(/!/g, 'NOT ')
+    .replace(/;/g, ';\n')
+    .trim();
 }
 
 function highlight(name, isXIC = true) {
@@ -163,6 +169,11 @@ function renderLadder() {
   if (monitorWindow && !monitorWindow.closed) {
     monitorWindow.document.body.innerHTML = `<pre style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:16px;">${html}</pre>`;
   }
+}
+
+function updateST() {
+  const code = document.getElementById('logicCode').value;
+  document.getElementById('stView').textContent = toStructuredText(code);
 }
 
 function updatePanel() {
@@ -229,6 +240,7 @@ function scan() {
   scanCount++;
   updatePanel();
   renderLadder();
+  updateST();
 }
 
 function loadLogic() {
@@ -236,6 +248,7 @@ function loadLogic() {
   try {
     logicFn = function() { with (tags) { eval(code); } };
     document.getElementById('error').textContent = 'Logic loaded.';
+    updateST();
     scan();
   } catch (e) {
     document.getElementById('error').textContent = 'Parse error: ' + e.message;
@@ -252,6 +265,8 @@ function resetController() {
   scanCount = 0;
   loadLogic();
 }
+
+document.getElementById('logicCode').addEventListener('input', updateST);
 
 initTags();
 buildIO();
