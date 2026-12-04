@@ -4,69 +4,78 @@
 <meta charset="UTF-8">
 <title>ControlLogix PLC Simulator | ScadaToolbox</title>
 <style>
-body { font-family: 'Segoe UI', system-ui, sans-serif; background: #12141a; color: #e8e8e8; margin: 0; padding: 16px; }
-h1 { color: #ff6b35; margin: 0 0 8px 0; font-size: 1.6rem; }
-.subtitle { color: #888; margin-bottom: 16px; }
-.layout { display: grid; grid-template-columns: 320px 1fr 520px; gap: 16px; }
-@media (max-width: 1300px) { .layout { grid-template-columns: 1fr; } }
-.card { background: #1e2128; border-radius: 10px; padding: 16px; border: 1px solid #333; }
-h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #ffb86b; }
-.tag-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tag-table th, .tag-table td { padding: 5px 8px; text-align: left; border-bottom: 1px solid #333; }
-.lamp { width: 26px; height: 26px; border-radius: 50%; background: #333; border: 2px solid #555; display: inline-block; vertical-align: middle; margin-right: 6px; }
-.lamp.on { background: #4caf50; box-shadow: 0 0 10px #4caf50; }
-.lamp.red.on { background: #f44336; box-shadow: 0 0 10px #f44336; }
-.lamp.yellow.on { background: #ffeb3b; box-shadow: 0 0 10px #ffeb3b; }
-.toggle { position: relative; width: 48px; height: 24px; background: #444; border-radius: 12px; display: inline-block; cursor: pointer; vertical-align: middle; }
-.toggle input { display: none; }
-.slider { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: #777; border-radius: 50%; transition: 0.25s; }
-.toggle input:checked + .slider { transform: translateX(24px); background: #4caf50; }
-.btn { padding: 9px 16px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 4px; }
-.btn-start { background: #4caf50; }
-.btn-stop { background: #f44336; }
-.btn-neutral { background: #555; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 340px; overflow: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
+h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; }
+.subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; }
+.layout { display: grid; grid-template-columns: 520px 1fr; gap: 16px; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+.card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
+h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
+.panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 16px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
+.top-lights { display: flex; gap: 12px; justify-content: space-around; margin-bottom: 14px; }
+.indicator { text-align: center; font-size: 11px; font-weight: 600; }
+.light { width: 36px; height: 36px; border-radius: 50%; margin: 4px auto; border: 3px solid #555; background: #333; }
+.light.green.on { background: #2ecc71; box-shadow: 0 0 12px #2ecc71; }
+.light.red.on { background: #e74c3c; box-shadow: 0 0 12px #e74c3c; }
+.light.yellow.on { background: #f1c40f; box-shadow: 0 0 12px #f1c40f; }
+.light.blue.on { background: #3498db; box-shadow: 0 0 12px #3498db; }
+.selectors { display: flex; gap: 30px; justify-content: center; margin: 12px 0; align-items: center; }
+.selector { text-align: center; font-size: 11px; font-weight: 600; }
+.knob { width: 40px; height: 40px; background: #444; border-radius: 50%; margin: 6px auto; border: 3px solid #222; position: relative; cursor: pointer; }
+.knob::after { content: ''; position: absolute; width: 4px; height: 14px; background: #ddd; top: 4px; left: 18px; }
+.estop { width: 70px; height: 70px; background: #f1c40f; border-radius: 50%; border: 6px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 11px; color: #222; cursor: pointer; margin: 0 auto; }
+.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.io-section { background: #ddd; border-radius: 6px; padding: 10px; }
+.io-section h3 { margin: 0 0 8px 0; font-size: 12px; text-align: center; }
+.switch-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.mini-switch { width: 28px; text-align: center; font-size: 9px; }
+.mini-led { width: 14px; height: 14px; border-radius: 50%; background: #333; margin: 2px auto; border: 1px solid #666; }
+.mini-led.on { background: #2ecc71; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 420px; overflow: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
 .contact-true { color: #4caf50; font-weight: bold; }
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
 .coil-off { color: #888; }
-.status { font-size: 13px; color: #aaa; margin-top: 8px; }
+.btn { padding: 8px 14px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 4px; }
+.btn-start { background: #4caf50; }
+.btn-neutral { background: #555; }
+.status { font-size: 12px; color: #aaa; margin-top: 6px; }
 .scan { color: #ff6b35; font-weight: bold; }
-label { display: block; margin: 8px 0 4px; font-size: 13px; }
-input[type=range] { width: 100%; }
-.timer-info { font-size: 12px; color: #8cf; margin-top: 6px; }
 </style>
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Authentic Ladder • Live Contact Highlighting • Tag-based • ScadaToolbox</div>
+<div class="subtitle">Industrial Control Panel • Live Ladder • Tag-based • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
-    <h2>Controller Tags</h2>
-    <table class="tag-table" id="tagTable"><thead><tr><th>Tag</th><th>Type</th><th>Value</th></tr></thead><tbody></tbody></table>
-    <div class="timer-info" id="timerInfo"></div>
-  </div>
-
-  <div class="card">
     <h2>Control Panel</h2>
-    <label>Start_PB</label>
-    <button class="btn btn-start" onmousedown="setTag('Start_PB', true)" onmouseup="setTag('Start_PB', false)" ontouchstart="setTag('Start_PB', true)" ontouchend="setTag('Start_PB', false)">START</button>
-    <label>Stop_PB (NC)</label>
-    <button class="btn btn-stop" onmousedown="setTag('Stop_PB', false)" onmouseup="setTag('Stop_PB', true)" ontouchstart="setTag('Stop_PB', false)" ontouchend="setTag('Stop_PB', true)">STOP</button>
-    <label>Enable_SW</label>
-    <label class="toggle"><input type="checkbox" id="Enable_SW" checked onchange="setTag('Enable_SW', this.checked)"><span class="slider"></span></label>
-    <label>Auto_Mode</label>
-    <label class="toggle"><input type="checkbox" id="Auto_Mode" onchange="setTag('Auto_Mode', this.checked)"><span class="slider"></span></label>
-    <label>Speed_SP</label>
-    <input type="range" id="Speed_SP" min="0" max="100" value="50" oninput="setTag('Speed_SP', parseInt(this.value))">
-    <span id="speedDisplay">50</span>
-    <h3>Outputs</h3>
-    <div>Motor_Run: <span class="lamp" id="lamp_Motor_Run"></span></div>
-    <div>Run_Lamp: <span class="lamp" id="lamp_Run_Lamp"></span></div>
-    <div>Fault: <span class="lamp red" id="lamp_Fault"></span></div>
-    <div>Timer.DN: <span class="lamp yellow" id="lamp_TimerDN"></span></div>
-    <div class="status">Scans: <span class="scan" id="scans">0</span> | <span id="clock">--</span></div>
+    <div class="panel-box">
+      <div class="top-lights">
+        <div class="indicator">START<br><div class="light green" id="light_Start"></div></div>
+        <div class="indicator">STOP<br><div class="light red" id="light_Stop"></div></div>
+        <div class="indicator">WARNING<br><div class="light yellow" id="light_Warning"></div></div>
+        <div class="indicator">RUNNING<br><div class="light green" id="light_Running"></div></div>
+        <div class="indicator">FAULT<br><div class="light red" id="light_Fault"></div></div>
+        <div class="indicator">POWER<br><div class="light blue on" id="light_Power"></div></div>
+      </div>
+      <div class="selectors">
+        <div class="selector">MANUAL<br>AUTO<div class="knob" onclick="toggleTag('Auto_Mode')" id="knob_Auto"></div></div>
+        <div class="selector">LOCAL<br>REMOTE<div class="knob" onclick="toggleTag('Remote')" id="knob_Remote"></div></div>
+        <div class="estop" onclick="estop()">EMERGENCY<br>STOP</div>
+      </div>
+      <div class="io-grid">
+        <div class="io-section">
+          <h3>DIGITAL INPUTS</h3>
+          <div class="switch-row" id="diRow"></div>
+        </div>
+        <div class="io-section">
+          <h3>DIGITAL OUTPUTS</h3>
+          <div class="switch-row" id="doRow"></div>
+        </div>
+      </div>
+    </div>
+    <div class="status">Scans: <span class="scan" id="scans">0</span></div>
   </div>
 
   <div class="card">
@@ -75,7 +84,6 @@ input[type=range] { width: 100%; }
     <button class="btn btn-start" onclick="loadLogic()">Load / Scan</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder Window</button>
     <button class="btn btn-neutral" onclick="resetController()">Reset</button>
-    <div id="error" style="color:#f44336; margin-top:8px; font-size:13px;"></div>
   </div>
 </div>
 
@@ -84,104 +92,115 @@ const tags = {};
 let scanCount = 0;
 const SCAN_MS = 100;
 let monitorWindow = null;
+const DI_COUNT = 8;
+const DO_COUNT = 8;
 
 function initTags() {
   tags.Start_PB = false;
   tags.Stop_PB = true;
   tags.Enable_SW = true;
   tags.Auto_Mode = false;
+  tags.Remote = false;
+  tags.EStop = false;
   tags.Motor_Run = false;
   tags.Run_Lamp = false;
   tags.Fault = false;
+  tags.Warning = false;
   tags.Speed_SP = 50;
   tags.Start_Timer = { EN: false, TT: false, DN: false, ACC: 0, PRE: 5000 };
+  for (let i = 1; i <= DI_COUNT; i++) tags['DI_' + i] = false;
+  for (let i = 1; i <= DO_COUNT; i++) tags['DO_' + i] = false;
 }
 
-function renderTagTable() {
-  const tbody = document.querySelector('#tagTable tbody');
-  tbody.innerHTML = '';
-  ['Start_PB','Stop_PB','Enable_SW','Auto_Mode','Motor_Run','Run_Lamp','Fault','Speed_SP','Start_Timer'].forEach(name => {
-    const t = tags[name];
-    let type = 'BOOL', val = t;
-    if (typeof t === 'object') { type = 'TIMER'; val = `EN:${t.EN} DN:${t.DN} ACC:${t.ACC}`; }
-    else if (typeof t === 'number') type = 'REAL';
-    tbody.innerHTML += `<tr><td>${name}</td><td>${type}</td><td>${val}</td></tr>`;
-  });
-  const tm = tags.Start_Timer;
-  document.getElementById('timerInfo').textContent = `Start_Timer PRE:${tm.PRE} ACC:${tm.ACC} EN:${tm.EN} TT:${tm.TT} DN:${tm.DN}`;
-}
-
-function updateLamps() {
-  document.getElementById('lamp_Motor_Run').classList.toggle('on', tags.Motor_Run);
-  document.getElementById('lamp_Run_Lamp').classList.toggle('on', tags.Run_Lamp);
-  document.getElementById('lamp_Fault').classList.toggle('on', tags.Fault);
-  document.getElementById('lamp_TimerDN').classList.toggle('on', tags.Start_Timer.DN);
-  document.getElementById('speedDisplay').textContent = tags.Speed_SP;
-  document.getElementById('scans').textContent = scanCount;
-  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
-}
-
-function setTag(name, value) {
-  if (tags.hasOwnProperty(name)) {
-    tags[name] = value;
-    if (name === 'Enable_SW') document.getElementById('Enable_SW').checked = value;
-    if (name === 'Auto_Mode') document.getElementById('Auto_Mode').checked = value;
-    if (name === 'Speed_SP') document.getElementById('Speed_SP').value = value;
+function buildIO() {
+  const di = document.getElementById('diRow');
+  const doo = document.getElementById('doRow');
+  di.innerHTML = ''; doo.innerHTML = '';
+  for (let i = 1; i <= DI_COUNT; i++) {
+    di.innerHTML += `<div class="mini-switch">${i}<div class="mini-led" id="di_led_${i}"></div><input type="checkbox" onchange="setTag('DI_${i}', this.checked)"></div>`;
   }
-  scan();
-}
-
-function highlightTag(name, isXIC = true) {
-  const val = tags[name];
-  const trueState = isXIC ? val : !val;
-  const cls = trueState ? 'contact-true' : 'contact-false';
-  return `<span class="${cls}">${name}</span>`;
+  for (let i = 1; i <= DO_COUNT; i++) {
+    doo.innerHTML += `<div class="mini-switch">${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
+  }
 }
 
 function renderLadder() {
-  const speedTrue = tags.Speed_SP > 90;
-  const speedCls = speedTrue ? 'contact-true' : 'contact-false';
-
   const html = `
 <div>
-| ${highlightTag('Start_PB')}          ${highlightTag('Stop_PB', false)}          ${highlightTag('Enable_SW')}          <span class="${tags.Motor_Run ? 'coil-on' : 'coil-off'}">Motor_Run</span>
-|----] [------------]/[--------------] [-----------------( )-----|
-| ${highlightTag('Motor_Run')}
-|----] [---------------------------------------------------------|
+| ${highlight('Start_PB')}     ${highlight('Stop_PB', false)}     ${highlight('Enable_SW')}     <span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>
+|----] [-------]/[-------] [----------------( )-----|
+| ${highlight('Motor_Run')}
+|----] [-------------------------------------------|
 </div>
-
 <div>
-| ${highlightTag('Motor_Run')}                              <span class="${tags.Run_Lamp ? 'coil-on' : 'coil-off'}">Run_Lamp</span>
-|----] [----------------------------------( )-----|
+| ${highlight('Motor_Run')}                    <span class="${tags.Run_Lamp?'coil-on':'coil-off'}">Run_Lamp</span>
+|----] [-------------------------------( )-----|
 </div>
-
 <div>
-| <span class="${speedCls}">Speed_SP &gt; 90</span>     ${highlightTag('Auto_Mode')}            <span class="${tags.Fault ? 'coil-on' : 'coil-off'}">Fault</span>
-|----[&gt;]-------------] [------------------( )-----|
+| ${highlight('Auto_Mode')}     <span class="${tags.Fault?'coil-on':'coil-off'}">Fault</span>
+|----] [------------------( )-----|
 </div>
 `;
-
   document.getElementById('ladderDisplay').innerHTML = html;
   if (monitorWindow && !monitorWindow.closed) {
     monitorWindow.document.body.innerHTML = `<div style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:20px;white-space:pre;">${html}</div>`;
   }
 }
 
-function openMonitor() {
-  monitorWindow = window.open('', 'PLC_Ladder', 'width=720,height=820');
-  if (monitorWindow) {
-    monitorWindow.document.title = 'Live ControlLogix Ladder';
-    renderLadder();
+function highlight(name, isXIC = true) {
+  const val = !!tags[name];
+  const trueState = isXIC ? val : !val;
+  return `<span class="${trueState ? 'contact-true' : 'contact-false'}">${name}</span>`;
+}
+
+function updatePanel() {
+  document.getElementById('light_Start').classList.toggle('on', tags.Start_PB);
+  document.getElementById('light_Stop').classList.toggle('on', !tags.Stop_PB);
+  document.getElementById('light_Warning').classList.toggle('on', tags.Warning);
+  document.getElementById('light_Running').classList.toggle('on', tags.Motor_Run);
+  document.getElementById('light_Fault').classList.toggle('on', tags.Fault);
+  document.getElementById('scans').textContent = scanCount;
+  for (let i = 1; i <= DI_COUNT; i++) {
+    const el = document.getElementById('di_led_' + i);
+    if (el) el.classList.toggle('on', tags['DI_' + i]);
   }
+  for (let i = 1; i <= DO_COUNT; i++) {
+    const el = document.getElementById('do_led_' + i);
+    if (el) el.classList.toggle('on', tags['DO_' + i]);
+  }
+  tags.DO_1 = tags.Motor_Run;
+  tags.DO_3 = tags.Run_Lamp;
+  tags.DO_6 = tags.Fault;
+  tags.DO_8 = tags.Auto_Mode;
+}
+
+function setTag(name, value) {
+  tags[name] = value;
+  scan();
+}
+
+function toggleTag(name) {
+  tags[name] = !tags[name];
+  scan();
+}
+
+function estop() {
+  tags.EStop = true;
+  tags.Motor_Run = false;
+  tags.Fault = true;
+  scan();
+  setTimeout(() => { tags.EStop = false; }, 800);
 }
 
 function scan() {
-  tags.Motor_Run = (tags.Start_PB || tags.Motor_Run) && tags.Stop_PB && tags.Enable_SW;
+  if (tags.EStop) tags.Motor_Run = false;
+  else tags.Motor_Run = (tags.Start_PB || tags.Motor_Run) && tags.Stop_PB && tags.Enable_SW;
   tags.Run_Lamp = tags.Motor_Run;
-  tags.Fault = (tags.Speed_SP > 90) && tags.Auto_Mode;
+  tags.Fault = tags.Fault || (tags.Speed_SP > 90 && tags.Auto_Mode);
+  tags.Warning = tags.Auto_Mode && !tags.Motor_Run;
 
   const tm = tags.Start_Timer;
-  if (tags.Auto_Mode) {
+  if (tags.Auto_Mode && !tags.EStop) {
     tm.EN = true;
     if (tm.ACC < tm.PRE) { tm.ACC += SCAN_MS; tm.TT = true; tm.DN = false; }
     else { tm.ACC = tm.PRE; tm.TT = false; tm.DN = true; }
@@ -190,23 +209,23 @@ function scan() {
   }
 
   scanCount++;
-  renderTagTable();
-  updateLamps();
+  updatePanel();
   renderLadder();
 }
 
 function loadLogic() { scan(); }
+function openMonitor() {
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=700,height=800');
+  if (monitorWindow) { monitorWindow.document.title = 'Live Ladder'; renderLadder(); }
+}
 function resetController() {
   initTags();
-  document.getElementById('Enable_SW').checked = true;
-  document.getElementById('Auto_Mode').checked = false;
-  document.getElementById('Speed_SP').value = 50;
   scanCount = 0;
   scan();
 }
 
 initTags();
-renderTagTable();
+buildIO();
 setInterval(scan, SCAN_MS);
 </script>
 </body>
