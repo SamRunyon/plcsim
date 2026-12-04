@@ -7,7 +7,7 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #12141a; color: #e8e8e8; margin: 0; padding: 16px; }
 h1 { color: #ff6b35; margin: 0 0 8px 0; font-size: 1.6rem; }
 .subtitle { color: #888; margin-bottom: 16px; }
-.layout { display: grid; grid-template-columns: 320px 1fr 420px; gap: 16px; }
+.layout { display: grid; grid-template-columns: 320px 1fr 480px; gap: 16px; }
 @media (max-width: 1300px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #1e2128; border-radius: 10px; padding: 16px; border: 1px solid #333; }
 h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #ffb86b; }
@@ -25,10 +25,9 @@ h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #ffb86b; }
 .btn-start { background: #4caf50; }
 .btn-stop { background: #f44336; }
 .btn-neutral { background: #555; }
-textarea { width: 100%; height: 180px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 10px; font-family: 'Consolas', monospace; font-size: 13px; box-sizing: border-box; }
-.monitor { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 10px; height: 280px; overflow-y: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre-wrap; }
-.line-true { background: rgba(76, 175, 80, 0.25); color: #4caf50; }
-.line-false { color: #888; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 320px; overflow-y: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
+.rung-active { background: rgba(76, 175, 80, 0.2); color: #4caf50; }
+.rung-inactive { color: #888; }
 .status { font-size: 13px; color: #aaa; margin-top: 8px; }
 .scan { color: #ff6b35; font-weight: bold; }
 label { display: block; margin: 8px 0 4px; font-size: 13px; }
@@ -38,7 +37,7 @@ input[type=range] { width: 100%; }
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Tag-based • Live code follow • TON • ScadaToolbox</div>
+<div class="subtitle">Authentic Ladder View • Tag-based • Live Follow • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -69,33 +68,35 @@ input[type=range] { width: 100%; }
   </div>
 
   <div class="card">
-    <h2>Ladder Logic</h2>
-    <textarea id="logicCode">
-// Motor seal-in
-Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW;
-
-// Run lamp
-Run_Lamp = Motor_Run;
-
-// Fault
-Fault = (Speed_SP > 90) && Auto_Mode;
-    </textarea>
-    <button class="btn btn-start" onclick="loadLogic()">Load Logic</button>
-    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Follow Window</button>
+    <h2>Ladder Logic (ControlLogix Style)</h2>
+    <div class="ladder" id="ladderDisplay"></div>
+    <button class="btn btn-start" onclick="loadLogic()">Load / Scan</button>
+    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder Window</button>
     <button class="btn btn-neutral" onclick="resetController()">Reset</button>
     <div id="error" style="color:#f44336; margin-top:8px; font-size:13px;"></div>
-
-    <h2 style="margin-top:16px;">Live Code Follow</h2>
-    <div class="monitor" id="monitor">Press “Open Live Follow Window” or wait for auto-update…</div>
   </div>
 </div>
 
 <script>
 const tags = {};
 let scanCount = 0;
-let logicFn = null;
 const SCAN_MS = 100;
 let monitorWindow = null;
+
+const rungs = [
+  {
+    text: "| Start_PB          Stop_PB          Enable_SW          Motor_Run\n|----] [------------]/[--------------] [-----------------( )-----|\n| Motor_Run\n|----] [---------------------------------------------------------|",
+    active: () => tags.Motor_Run
+  },
+  {
+    text: "| Motor_Run                              Run_Lamp\n|----] [----------------------------------( )-----|",
+    active: () => tags.Run_Lamp
+  },
+  {
+    text: "| Speed_SP > 90     Auto_Mode            Fault\n|----[>]-------------] [------------------( )-----|",
+    active: () => tags.Fault
+  }
+];
 
 function initTags() {
   tags.Start_PB = false;
@@ -143,37 +144,31 @@ function setTag(name, value) {
   scan();
 }
 
-function evaluateLine(line) {
-  if (line.includes('Motor_Run =') && tags.Motor_Run) return true;
-  if (line.includes('Run_Lamp =') && tags.Run_Lamp) return true;
-  if (line.includes('Fault =') && tags.Fault) return true;
-  return false;
-}
-
-function updateMonitor() {
-  const code = document.getElementById('logicCode').value;
-  const lines = code.split('\n');
+function renderLadder() {
   let html = '';
-  lines.forEach(line => {
-    const cls = evaluateLine(line.trim()) ? 'line-true' : 'line-false';
-    html += `<div class="${cls}">${line.replace(/</g,'<')}</div>`;
+  rungs.forEach(rung => {
+    const cls = rung.active() ? 'rung-active' : 'rung-inactive';
+    html += `<div class="${cls}">${rung.text.replace(/</g,'&lt;')}</div>\n\n`;
   });
-  const mon = document.getElementById('monitor');
-  mon.innerHTML = html;
+  document.getElementById('ladderDisplay').innerHTML = html;
   if (monitorWindow && !monitorWindow.closed) {
     monitorWindow.document.body.innerHTML = `<pre style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:20px;">${html}</pre>`;
   }
 }
 
 function openMonitor() {
-  monitorWindow = window.open('', 'PLC_Monitor', 'width=600,height=700');
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=700,height=800');
   if (monitorWindow) {
-    monitorWindow.document.title = 'Live Code Follow';
-    updateMonitor();
+    monitorWindow.document.title = 'Live ControlLogix Ladder';
+    renderLadder();
   }
 }
 
 function scan() {
+  tags.Motor_Run = (tags.Start_PB || tags.Motor_Run) && tags.Stop_PB && tags.Enable_SW;
+  tags.Run_Lamp = tags.Motor_Run;
+  tags.Fault = (tags.Speed_SP > 90) && tags.Auto_Mode;
+
   const tm = tags.Start_Timer;
   if (tags.Auto_Mode) {
     tm.EN = true;
@@ -183,37 +178,24 @@ function scan() {
     tm.EN = tm.TT = tm.DN = false; tm.ACC = 0;
   }
 
-  if (logicFn) {
-    try { logicFn(); document.getElementById('error').textContent = ''; }
-    catch (e) { document.getElementById('error').textContent = 'Logic error: ' + e.message; }
-  }
   scanCount++;
   renderTagTable();
   updateLamps();
-  updateMonitor();
+  renderLadder();
 }
 
-function loadLogic() {
-  const code = document.getElementById('logicCode').value;
-  try {
-    logicFn = function() { with (tags) { eval(code); } };
-    document.getElementById('error').textContent = 'Logic loaded.';
-    scan();
-  } catch (e) { document.getElementById('error').textContent = 'Parse error: ' + e.message; }
-}
-
+function loadLogic() { scan(); }
 function resetController() {
   initTags();
   document.getElementById('Enable_SW').checked = true;
   document.getElementById('Auto_Mode').checked = false;
   document.getElementById('Speed_SP').value = 50;
   scanCount = 0;
-  loadLogic();
+  scan();
 }
 
 initTags();
 renderTagTable();
-loadLogic();
 setInterval(scan, SCAN_MS);
 </script>
 </body>
