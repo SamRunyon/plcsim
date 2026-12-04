@@ -7,7 +7,7 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; }
-.layout { display: grid; grid-template-columns: 460px 1fr; gap: 16px; }
+.layout { display: grid; grid-template-columns: 440px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
 h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
@@ -32,9 +32,9 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .mini-switch { width: 24px; text-align: center; font-size: 8px; }
 .mini-led { width: 11px; height: 11px; border-radius: 50%; background: #333; margin: 1px auto; border: 1px solid #666; }
 .mini-led.on { background: #2ecc71; }
-textarea, .st-view { width: 100%; height: 160px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
-.st-view { height: 140px; color: #9cf; white-space: pre; overflow: auto; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 180px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
+textarea { width: 100%; height: 200px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
+.st-view { width: 100%; height: 140px; background: #0f1116; color: #9cf; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; white-space: pre; overflow: auto; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 160px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
 .contact-true { color: #4caf50; font-weight: bold; }
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
@@ -49,7 +49,7 @@ textarea, .st-view { width: 100%; height: 160px; background: #0f1116; color: #a8
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Edit Logic → Live Structured Text + Ladder • Industrial Panel • ScadaToolbox</div>
+<div class="subtitle">Edit Ladder Rungs → Live ST + Execution • Industrial Panel • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -78,21 +78,24 @@ textarea, .st-view { width: 100%; height: 160px; background: #0f1116; color: #a8
   </div>
 
   <div class="card">
-    <h2>Edit Logic (expressions)</h2>
-    <textarea id="logicCode">
+    <h2>Edit Ladder Logic</h2>
+    <textarea id="ladderEditor">
+// Edit the ladder rungs below (simple text format)
+// Each assignment line becomes a rung
+
 Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
 Run_Lamp = Motor_Run;
 Fault = EStop_Latched || (Speed_SP > 90 && Auto_Mode);
 Warning = Auto_Mode && !Motor_Run;
     </textarea>
-    <button class="btn btn-start" onclick="loadLogic()">Load Logic</button>
-    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder</button>
+    <button class="btn btn-start" onclick="loadLogic()">Load Ladder</button>
+    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
     <div id="error"></div>
 
-    <h2 style="margin-top:12px;">Structured Text (auto-generated)</h2>
+    <h2 style="margin-top:12px;">Structured Text</h2>
     <div class="st-view" id="stView"></div>
 
-    <h2 style="margin-top:12px;">Live Ladder</h2>
+    <h2 style="margin-top:12px;">Live Ladder View</h2>
     <div class="ladder" id="ladderDisplay"></div>
   </div>
 </div>
@@ -138,12 +141,16 @@ function buildIO() {
 
 function toStructuredText(code) {
   return code
-    .replace(/=/g, ':=')
-    .replace(/\|\|/g, 'OR')
-    .replace(/&&/g, 'AND')
-    .replace(/!/g, 'NOT ')
-    .replace(/;/g, ';\n')
-    .trim();
+    .split('\n')
+    .filter(line => line.includes('=') && !line.trim().startsWith('//'))
+    .map(line => line
+      .replace(/=/g, ':=')
+      .replace(/\|\|/g, 'OR')
+      .replace(/&&/g, 'AND')
+      .replace(/!/g, 'NOT ')
+      .trim()
+    )
+    .join('\n');
 }
 
 function highlight(name, isXIC = true) {
@@ -172,7 +179,7 @@ function renderLadder() {
 }
 
 function updateST() {
-  const code = document.getElementById('logicCode').value;
+  const code = document.getElementById('ladderEditor').value;
   document.getElementById('stView').textContent = toStructuredText(code);
 }
 
@@ -244,10 +251,13 @@ function scan() {
 }
 
 function loadLogic() {
-  const code = document.getElementById('logicCode').value;
+  const code = document.getElementById('ladderEditor').value;
+  const execCode = code.split('\n')
+    .filter(line => line.includes('=') && !line.trim().startsWith('//'))
+    .join('\n');
   try {
-    logicFn = function() { with (tags) { eval(code); } };
-    document.getElementById('error').textContent = 'Logic loaded.';
+    logicFn = function() { with (tags) { eval(execCode); } };
+    document.getElementById('error').textContent = 'Ladder loaded.';
     updateST();
     scan();
   } catch (e) {
@@ -260,13 +270,7 @@ function openMonitor() {
   if (monitorWindow) { monitorWindow.document.title = 'Live Ladder'; renderLadder(); }
 }
 
-function resetController() {
-  initTags();
-  scanCount = 0;
-  loadLogic();
-}
-
-document.getElementById('logicCode').addEventListener('input', updateST);
+document.getElementById('ladderEditor').addEventListener('input', updateST);
 
 initTags();
 buildIO();
