@@ -7,46 +7,48 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; }
-.layout { display: grid; grid-template-columns: 560px 1fr; gap: 16px; }
+.layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
 h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
 .panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 16px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
 .top-lights { display: flex; gap: 10px; justify-content: space-around; margin-bottom: 14px; flex-wrap: wrap; }
 .indicator { text-align: center; font-size: 11px; font-weight: 600; }
-.light { width: 36px; height: 36px; border-radius: 50%; margin: 4px auto; border: 3px solid #555; background: #333; }
-.light.green.on { background: #2ecc71; box-shadow: 0 0 12px #2ecc71; }
-.light.red.on { background: #e74c3c; box-shadow: 0 0 12px #e74c3c; }
-.light.yellow.on { background: #f1c40f; box-shadow: 0 0 12px #f1c40f; }
-.light.blue.on { background: #3498db; box-shadow: 0 0 12px #3498db; }
-.selectors { display: flex; gap: 24px; justify-content: center; margin: 12px 0; align-items: center; flex-wrap: wrap; }
+.light { width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; border: 3px solid #555; background: #333; }
+.light.green.on { background: #2ecc71; box-shadow: 0 0 10px #2ecc71; }
+.light.red.on { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; }
+.light.yellow.on { background: #f1c40f; box-shadow: 0 0 10px #f1c40f; }
+.light.blue.on { background: #3498db; box-shadow: 0 0 10px #3498db; }
+.selectors { display: flex; gap: 20px; justify-content: center; margin: 12px 0; align-items: center; flex-wrap: wrap; }
 .selector { text-align: center; font-size: 11px; font-weight: 600; }
-.knob { width: 40px; height: 40px; background: #444; border-radius: 50%; margin: 6px auto; border: 3px solid #222; position: relative; cursor: pointer; }
-.knob::after { content: ''; position: absolute; width: 4px; height: 14px; background: #ddd; top: 4px; left: 18px; }
-.estop { width: 70px; height: 70px; background: #f1c40f; border-radius: 50%; border: 6px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 11px; color: #222; cursor: pointer; }
-.reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 10px 16px; font-weight: bold; cursor: pointer; font-size: 12px; }
-.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.io-section { background: #ddd; border-radius: 6px; padding: 10px; }
-.io-section h3 { margin: 0 0 8px 0; font-size: 12px; text-align: center; }
-.switch-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.mini-switch { width: 28px; text-align: center; font-size: 9px; }
-.mini-led { width: 14px; height: 14px; border-radius: 50%; background: #333; margin: 2px auto; border: 1px solid #666; }
+.knob { width: 36px; height: 36px; background: #444; border-radius: 50%; margin: 6px auto; border: 3px solid #222; position: relative; cursor: pointer; }
+.knob::after { content: ''; position: absolute; width: 4px; height: 12px; background: #ddd; top: 4px; left: 16px; }
+.estop { width: 64px; height: 64px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; color: #222; cursor: pointer; }
+.reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 8px 12px; font-weight: bold; cursor: pointer; font-size: 11px; }
+.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.io-section { background: #ddd; border-radius: 6px; padding: 8px; }
+.io-section h3 { margin: 0 0 6px 0; font-size: 11px; text-align: center; }
+.switch-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.mini-switch { width: 26px; text-align: center; font-size: 8px; }
+.mini-led { width: 12px; height: 12px; border-radius: 50%; background: #333; margin: 2px auto; border: 1px solid #666; }
 .mini-led.on { background: #2ecc71; }
-.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 12px; height: 440px; overflow: auto; font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 10px; height: 220px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; }
+textarea { width: 100%; height: 180px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; }
 .contact-true { color: #4caf50; font-weight: bold; }
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
 .coil-off { color: #888; }
-.btn { padding: 8px 14px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 4px; }
+.btn { padding: 7px 12px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
 .btn-start { background: #4caf50; }
 .btn-neutral { background: #555; }
 .status { font-size: 12px; color: #aaa; margin-top: 6px; }
 .scan { color: #ff6b35; font-weight: bold; }
+#error { color: #f44336; font-size: 12px; margin-top: 6px; }
 </style>
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">Industrial Panel + ESD Reset • Live Ladder • ScadaToolbox</div>
+<div class="subtitle">Editable Logic • Industrial Panel • ESD Reset • Live Ladder • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -58,7 +60,7 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
         <div class="indicator">WARNING<br><div class="light yellow" id="light_Warning"></div></div>
         <div class="indicator">RUNNING<br><div class="light green" id="light_Running"></div></div>
         <div class="indicator">FAULT<br><div class="light red" id="light_Fault"></div></div>
-        <div class="indicator">POWER<br><div class="light blue on" id="light_Power"></div></div>
+        <div class="indicator">POWER<br><div class="light blue on"></div></div>
       </div>
       <div class="selectors">
         <div class="selector">MANUAL<br>AUTO<div class="knob" onclick="toggleTag('Auto_Mode')"></div></div>
@@ -67,31 +69,41 @@ h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
         <button class="reset-btn" onclick="esdReset()">ESD<br>RESET</button>
       </div>
       <div class="io-grid">
-        <div class="io-section">
-          <h3>DIGITAL INPUTS</h3>
-          <div class="switch-row" id="diRow"></div>
-        </div>
-        <div class="io-section">
-          <h3>DIGITAL OUTPUTS</h3>
-          <div class="switch-row" id="doRow"></div>
-        </div>
+        <div class="io-section"><h3>DIGITAL INPUTS</h3><div class="switch-row" id="diRow"></div></div>
+        <div class="io-section"><h3>DIGITAL OUTPUTS</h3><div class="switch-row" id="doRow"></div></div>
       </div>
     </div>
     <div class="status">Scans: <span class="scan" id="scans">0</span></div>
   </div>
 
   <div class="card">
-    <h2>Ladder Logic (ControlLogix Style)</h2>
-    <div class="ladder" id="ladderDisplay"></div>
-    <button class="btn btn-start" onclick="loadLogic()">Load / Scan</button>
-    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder Window</button>
+    <h2>Edit PLC Logic</h2>
+    <textarea id="logicCode">
+// Editable ControlLogix-style logic
+// Use tag names directly. EStop_Latched blocks the motor until ESD Reset.
+
+Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched;
+
+Run_Lamp = Motor_Run;
+
+Fault = EStop_Latched || (Speed_SP > 90 && Auto_Mode);
+
+Warning = Auto_Mode && !Motor_Run;
+    </textarea>
+    <button class="btn btn-start" onclick="loadLogic()">Load Logic</button>
+    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Ladder</button>
     <button class="btn btn-neutral" onclick="resetController()">Full Reset</button>
+    <div id="error"></div>
+
+    <h2 style="margin-top:14px;">Live Ladder</h2>
+    <div class="ladder" id="ladderDisplay"></div>
   </div>
 </div>
 
 <script>
 const tags = {};
 let scanCount = 0;
+let logicFn = null;
 const SCAN_MS = 100;
 let monitorWindow = null;
 const DI_COUNT = 8;
@@ -136,24 +148,20 @@ function highlight(name, isXIC = true) {
 
 function renderLadder() {
   const html = `
-<div>
-| ${highlight('Start_PB')}     ${highlight('Stop_PB', false)}     ${highlight('Enable_SW')}     ${highlight('EStop_Latched', false)}     <span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>
-|----] [-------]/[-------] [----------------]/[----------------( )-----|
+| ${highlight('Start_PB')}  ${highlight('Stop_PB', false)}  ${highlight('Enable_SW')}  ${highlight('EStop_Latched', false)}  <span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>
+|----] [----]/[----] [-------------]/[----------------( )-----|
 | ${highlight('Motor_Run')}
-|----] [--------------------------------------------------------------|
-</div>
-<div>
-| ${highlight('Motor_Run')}                    <span class="${tags.Run_Lamp?'coil-on':'coil-off'}">Run_Lamp</span>
-|----] [-------------------------------( )-----|
-</div>
-<div>
-| ${highlight('EStop_Latched')}     <span class="${tags.Fault?'coil-on':'coil-off'}">Fault</span>
-|----] [------------------( )-----|
-</div>
+|----] [----------------------------------------------------|
+
+| ${highlight('Motor_Run')}                 <span class="${tags.Run_Lamp?'coil-on':'coil-off'}">Run_Lamp</span>
+|----] [----------------------------( )-----|
+
+| ${highlight('EStop_Latched')}      <span class="${tags.Fault?'coil-on':'coil-off'}">Fault</span>
+|----] [-----------------( )-----|
 `;
   document.getElementById('ladderDisplay').innerHTML = html;
   if (monitorWindow && !monitorWindow.closed) {
-    monitorWindow.document.body.innerHTML = `<div style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:20px;white-space:pre;">${html}</div>`;
+    monitorWindow.document.body.innerHTML = `<pre style="background:#0a0c10;color:#cfcfcf;font-family:Consolas;padding:16px;">${html}</pre>`;
   }
 }
 
@@ -178,15 +186,8 @@ function updatePanel() {
   tags.DO_8 = tags.Auto_Mode;
 }
 
-function setTag(name, value) {
-  tags[name] = value;
-  scan();
-}
-
-function toggleTag(name) {
-  tags[name] = !tags[name];
-  scan();
-}
+function setTag(name, value) { tags[name] = value; scan(); }
+function toggleTag(name) { tags[name] = !tags[name]; scan(); }
 
 function estop() {
   tags.EStop = true;
@@ -194,28 +195,27 @@ function estop() {
   tags.Motor_Run = false;
   tags.Fault = true;
   scan();
-  setTimeout(() => { tags.EStop = false; }, 500);
+  setTimeout(() => { tags.EStop = false; }, 400);
 }
 
 function esdReset() {
   if (!tags.EStop) {
     tags.EStop_Latched = false;
     tags.Fault = false;
-    tags.ESD_Reset = true;
     scan();
-    setTimeout(() => { tags.ESD_Reset = false; }, 300);
   }
 }
 
 function scan() {
-  if (tags.EStop || tags.EStop_Latched) {
-    tags.Motor_Run = false;
-  } else {
-    tags.Motor_Run = (tags.Start_PB || tags.Motor_Run) && tags.Stop_PB && tags.Enable_SW;
+  if (logicFn) {
+    try {
+      logicFn();
+      document.getElementById('error').textContent = '';
+    } catch (e) {
+      document.getElementById('error').textContent = 'Logic error: ' + e.message;
+    }
   }
-  tags.Run_Lamp = tags.Motor_Run;
-  tags.Fault = tags.EStop_Latched || (tags.Speed_SP > 90 && tags.Auto_Mode);
-  tags.Warning = tags.Auto_Mode && !tags.Motor_Run;
+  if (tags.EStop || tags.EStop_Latched) tags.Motor_Run = false;
 
   const tm = tags.Start_Timer;
   if (tags.Auto_Mode && !tags.EStop_Latched) {
@@ -231,19 +231,31 @@ function scan() {
   renderLadder();
 }
 
-function loadLogic() { scan(); }
+function loadLogic() {
+  const code = document.getElementById('logicCode').value;
+  try {
+    logicFn = function() { with (tags) { eval(code); } };
+    document.getElementById('error').textContent = 'Logic loaded.';
+    scan();
+  } catch (e) {
+    document.getElementById('error').textContent = 'Parse error: ' + e.message;
+  }
+}
+
 function openMonitor() {
-  monitorWindow = window.open('', 'PLC_Ladder', 'width=720,height=820');
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=680,height=700');
   if (monitorWindow) { monitorWindow.document.title = 'Live Ladder'; renderLadder(); }
 }
+
 function resetController() {
   initTags();
   scanCount = 0;
-  scan();
+  loadLogic();
 }
 
 initTags();
 buildIO();
+loadLogic();
 setInterval(scan, SCAN_MS);
 </script>
 </body>
