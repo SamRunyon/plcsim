@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ControlLogix PLC Simulator | ScadaToolbox</title>
+<style>
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
+h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; text-align: center; }
+.subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; text-align: center; }
+.layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+.card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
+h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
+.panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 14px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
+.top-lights { display: flex; gap: 6px; justify-content: space-around; margin-bottom: 12px; flex-wrap: wrap; }
+.indicator { text-align: center; font-size: 9px; font-weight: 700; }
+.light { width: 28px; height: 28px; border-radius: 50%; margin: 2px auto; border: 3px solid #555; background: #333; }
+.light.green.on { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+.light.red.on { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+.light.yellow.on { background: #f1c40f; box-shadow: 0 0 8px #f1c40f; }
+.light.blue.on { background: #3498db; box-shadow: 0 0 8px #3498db; }
+.pb { width: 52px; height: 26px; border: none; border-radius: 4px; font-weight: bold; font-size: 9px; cursor: pointer; color: white; }
+.pb.start { background: #27ae60; }
+.pb.stop { background: #e74c3c; }
+.selectors { display: flex; gap: 14px; justify-content: center; margin: 10px 0; align-items: center; flex-wrap: wrap; }
+.selector { text-align: center; font-size: 9px; font-weight: 700; }
+.knob { width: 36px; height: 36px; background: #555; border-radius: 50%; margin: 3px auto; border: 3px solid #222; position: relative; cursor: pointer; transition: 0.2s; }
+.knob.on { background: #27ae60; }
+.knob.hand { background: #3498db; }
+.knob.off { background: #e74c3c; }
+.knob.auto { background: #27ae60; }
+.knob::after { content: ''; position: absolute; width: 3px; height: 12px; background: #ddd; top: 4px; left: 16px; }
+.mode-status { font-size: 10px; font-weight: bold; margin-top: 2px; }
+.mode-status.on { color: #27ae60; }
+.mode-status.off { color: #e74c3c; }
+.mode-status.hand { color: #3498db; }
+.estop { width: 58px; height: 58px; background: #f1c40f; border-radius: 50%; border: 5px solid #e74c3c; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 9px; color: #222; cursor: pointer; text-align: center; }
+.reset-btn { background: #27ae60; color: white; border: none; border-radius: 6px; padding: 7px 9px; font-weight: bold; cursor: pointer; font-size: 9px; }
+.analog-section { margin-top: 10px; background: #ddd; border-radius: 6px; padding: 8px; }
+.analog-section h3 { margin: 0 0 6px 0; font-size: 10px; text-align: center; font-weight: 700; }
+.analog-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.analog-knob { width: 95px; text-align: center; font-size: 9px; font-weight: 700; }
+.analog-knob input { width: 80px; }
+.running-analog { background: #e8f5e9; border-radius: 6px; padding: 6px; margin-top: 6px; text-align: center; font-weight: 700; font-size: 11px; }
+.io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.io-section { background: #ddd; border-radius: 6px; padding: 6px; }
+.io-section h3 { margin: 0 0 4px 0; font-size: 10px; text-align: center; font-weight: 700; }
+.switch-row { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.mini-switch { width: 28px; text-align: center; font-size: 8px; font-weight: 600; }
+.mini-led { width: 11px; height: 11px; border-radius: 50%; background: #333; margin: 1px auto; border: 1px solid #666; }
+.mini-led.on { background: #2ecc71; }
+textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; background: #0f1116; color: #a8e6a8; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 11px; box-sizing: border-box; white-space: pre; resize: vertical; overflow: auto; }
+.st-view { width: 100%; height: 100px; min-height: 60px; max-height: 400px; background: #0f1116; color: #9cf; border: 1px solid #444; border-radius: 6px; padding: 8px; font-family: 'Consolas', monospace; font-size: 12px; box-sizing: border-box; white-space: pre; overflow: auto; resize: vertical; }
+.ladder { background: #0a0c10; color: #cfcfcf; border: 1px solid #444; border-radius: 6px; padding: 8px; height: 180px; min-height: 80px; max-height: 500px; overflow: auto; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; resize: vertical; }
+.contact-true { color: #4caf50; font-weight: bold; }
+.contact-false { color: #666; }
+.coil-on { color: #4caf50; font-weight: bold; }
+.coil-off { color: #888; }
+.btn { padding: 6px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
+.btn-start { background: #4caf50; }
+.btn-neutral { background: #555; }
+.btn-info { background: #3498db; }
+.status { font-size: 12px; color: #aaa; margin-top: 6px; }
+.scan { color: #ff6b35; font-weight: bold; }
+#error { color: #f44336; font-size: 12px; margin-top: 4px; }
+.tag-label { font-weight: 700; color: #333; }
+
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); }
+.modal-content { background: #22252b; margin: 5% auto; padding: 20px; border: 1px solid #444; border-radius: 10px; width: 90%; max-width: 700px; max-height: 80vh; overflow: auto; color: #e0e0e0; }
+.modal-content h3 { color: #ffb86b; margin-top: 0; }
+.modal-content table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+.modal-content th, .modal-content td { border: 1px solid #444; padding: 6px 8px; text-align: left; }
+.modal-content th { background: #333; }
+.close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+.close:hover { color: #fff; }
+.tip { background: #1a1c20; border-left: 4px solid #ff6b35; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>ControlLogix PLC Simulator</h1>
+<div class="subtitle">v0.30 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+
+<div class="layout">
+  <div class="card">
+    <h2>Control Panel (Tag Names)</h2>
+    <div class="panel-box">
+      <div class="top-lights">
+        <div class="indicator"><span class="tag-label">Start_PB</span><br>
+          <button class="pb start" onmousedown="setTag('Start_PB', true)" onmouseup="setTag('Start_PB', false)" ontouchstart="setTag('Start_PB', true)" ontouchend="setTag('Start_PB', false)">START</button>
+          <div class="light green" id="light_Start"></div>
+        </div>
+        <div class="indicator"><span class="tag-label">Stop_PB</span> (NC)<br>
+          <button class="pb stop" onmousedown="setTag('Stop_PB', false)" onmouseup="setTag('Stop_PB', true)" ontouchstart="setTag('Stop_PB', false)" ontouchend="setTag('Stop_PB', true)">STOP</button>
+          <div class="light red" id="light_Stop"></div>
+        </div>
+        <div class="indicator"><span class="tag-label">Warning</span><br><div class="light yellow" id="light_Warning"></div></div>
+        <div class="indicator"><span class="tag-label">Motor_Run</span><br><div class="light green" id="light_Running"></div></div>
+        <div class="indicator"><span class="tag-label">Fault</span><br><div class="light red" id="light_Fault"></div></div>
+        <div class="indicator"><span class="tag-label">Power</span><br><div class="light blue on"></div></div>
+      </div>
+      <div class="selectors">
+        <div class="selector">
+          <span class="tag-label">HOA</span><br>
+          <div class="knob off" id="knob_HOA" onclick="cycleHOA()"></div>
+          <div class="mode-status off" id="status_HOA">OFF</div>
+        </div>
+        <div class="selector">
+          <span class="tag-label">Remote</span><br>
+          <div class="knob" id="knob_Remote" onclick="toggleTag('Remote')"></div>
+          <div class="mode-status off" id="status_Remote">OFF</div>
+        </div>
+        <div class="selector">
+          <span class="tag-label">Enable_SW</span><br>
+          <div class="knob on" id="knob_Enable" onclick="toggleTag('Enable_SW')"></div>
+          <div class="mode-status on" id="status_Enable">ON</div>
+        </div>
+        <div class="estop" onclick="estop()"><span class="tag-label">ESD</span></div>
+        <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
+      </div>
+      <div class="analog-section">
+        <h3>ANALOG INPUTS</h3>
+        <div class="analog-row">
+          <div class="analog-knob"><span class="tag-label">AI_1</span> (manual)<br><input type="range" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_2</span> (manual)<br><input type="range" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_3</span> (manual)<br><input type="range" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
+        </div>
+        <div class="running-analog">
+          <span class="tag-label">AI_Run</span> (continuous 0-100)<br>
+          <strong id="aiRunVal">0</strong>
+        </div>
+        <div class="running-analog" style="background:#fff3e0; margin-top:6px;">
+          <span class="tag-label">TON_1</span><br>
+          Preset: <input type="number" id="timerPreset" value="10000" min="100" max="60000" step="100" style="width:70px;" onchange="setTimerPreset(this.value)"> ms<br>
+          <span id="timerStatus">Idle</span> &nbsp; ACC: <strong id="timerAcc">0</strong> ms
+        </div>
+      </div>
+      <div class="io-grid">
+        <div class="io-section"><h3>DIGITAL INPUTS (DI_1 … DI_8)</h3><div class="switch-row" id="diRow"></div></div>
+        <div class="io-section"><h3>DIGITAL OUTPUTS (DO_1 … DO_8)</h3><div class="switch-row" id="doRow"></div></div>
+      </div>
+    </div>
+    <div class="status">Scans: <span class="scan" id="scans">0</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Edit Ladder Logic (text rungs)</h2>
+    <textarea id="ladderEditor">
+// Pure ladder only
+// Motor only runs in AUTO and AI_Run >= 70, stops <= 30
+// Warning timer only on rising through 60
+
+| AI_Run >= 70  Auto_Mode            Motor_Run
+|----[>=]-------] [-----------------( )-----|
+
+| AI_Run <= 30                       Motor_Run
+|----[<=]---------------------------( )-----|
+
+| AI_Run >= 60  !AI_Run_WasHigh      Rise_Edge
+|----[>=]-------]/[-----------------( )-----|
+
+| Rise_Edge                          TON_1
+|----] [----------------------------(TON)-----|
+
+| TON_1.TT                           Warning
+|----] [----------------------------( )-----|
+
+| AI_Run >= 60                       AI_Run_WasHigh
+|----[>=]---------------------------( )-----|
+
+| Motor_Run                          Run_Lamp
+|----] [----------------------------( )-----|
+
+| EStop_Latched                      Fault
+|----] [-----------------( )-----|
+
+| AI_Run <= 30                       Motor_Stop
+|----[<=]---------------------------( )-----|
+    </textarea>
+    <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
+    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
+    <button class="btn btn-info" onclick="openCheat()">Cheat Sheet</button>
+    <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
+    <button class="btn btn-neutral" onclick="loadLadder()">Load</button>
+    <button class="btn btn-neutral" onclick="deleteLadder()">Delete</button>
+    <select id="savedList" style="margin-left:6px; padding:4px; background:#333; color:#fff; border:1px solid #555; border-radius:4px;" onchange="loadSelected()"></select>
+    <div id="error"></div>
+
+    <h2 style="margin-top:12px;">Equivalent Structured Text</h2>
+    <div class="st-view" id="stView"></div>
+
+    <h2 style="margin-top:12px;">Live Ladder View</h2>
+    <div class="ladder" id="ladderDisplay"></div>
+  </div>
+</div>
+
+<div id="cheatModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeCheat()">&times;</span>
+    <h3>Ladder Symbol Cheat Sheet</h3>
+    <table>
+      <tr><th>Symbol</th><th>Name</th><th>Does this</th></tr>
+      <tr><td>] [</td><td>Normally-open (XIC)</td><td>True when the tag is ON</td></tr>
+      <tr><td>]/[</td><td>Normally-closed (XIO)</td><td>True when the tag is OFF</td></tr>
+      <tr><td>[>=]</td><td>Greater-or-equal</td><td>True when value ≥ setpoint</td></tr>
+      <tr><td>[<=]</td><td>Less-or-equal</td><td>True when value ≤ setpoint</td></tr>
+      <tr><td>[>]</td><td>Greater-than</td><td>True when value > setpoint</td></tr>
+      <tr><td>[<]</td><td>Less-than</td><td>True when value < setpoint</td></tr>
+      <tr><td>( )</td><td>Coil (OTE)</td><td>Energizes the tag on the right</td></tr>
+      <tr><td>(TON)</td><td>Timer On Delay</td><td>Starts a timer (use .TT for timing bit)</td></tr>
+    </table>
+
+    <h3>Beginner Tips</h3>
+    <div class="tip"><strong>Seal-in circuit</strong><br>Use the output tag as a contact on the same rung so it stays on after the start button is released:<br><code>| Start_PB  Motor_Run<br>|----] [----] [--------( )-----|</code></div>
+    <div class="tip"><strong>Stop button is normally-closed</strong><br>A stop pushbutton is usually ]/[ so the motor runs when the button is not pressed.</div>
+    <div class="tip"><strong>Hysteresis (high/low)</strong><br>Turn on at one value, turn off at a different value so it doesn’t chatter:<br><code>if (AI_Run >= 60 && !Warning) Warning = true;<br>if (AI_Run >= 75) Warning = false;</code></div>
+    <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
+    <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
+    <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
+  </div>
+</div>
+
+<script>
+const tags = {};
+let scanCount = 0;
+let logicFn = null;
+const SCAN_MS = 100;
+let monitorWindow = null;
+const DI_COUNT = 8;
+const DO_COUNT = 8;
+let aiRunDir = 1;
+let hoaState = 1;
+let currentLogic = '';
+let currentLadderText = '';
+
+function initTags() {
+  tags.Start_PB = false;
+  tags.Stop_PB = true;
+  tags.Enable_SW = true;
+  tags.Hand_Mode = false;
+  tags.Off_Mode = true;
+  tags.Auto_Mode = false;
+  tags.Remote = false;
+  tags.EStop = false;
+  tags.EStop_Latched = false;
+  tags.Motor_Run = false;
+  tags.Run_Lamp = false;
+  tags.Fault = false;
+  tags.Warning = false;
+  tags.Motor_Stop = false;
+  tags.AI_1 = 50;
+  tags.AI_2 = 25;
+  tags.AI_3 = 75;
+  tags.AI_Run = 0;
+  tags.Start_Timer = { EN: false, TT: false, DN: false, ACC: 0, PRE: 5000 };
+  tags.TON_1 = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000 };
+  tags.Rise_Edge = false;
+  tags.AI_Run_WasHigh = false;
+  tags.Step_Red = false;
+  tags.Step_Green = false;
+  tags.Step_Yellow = false;
+  tags.Cycle_Enable = false;
+  for (let i = 1; i <= DI_COUNT; i++) tags['DI_' + i] = false;
+  for (let i = 1; i <= DO_COUNT; i++) tags['DO_' + i] = false;
+  updateHOA();
+}
+
+function buildIO() {
+  const di = document.getElementById('diRow');
+  const doo = document.getElementById('doRow');
+  di.innerHTML = ''; doo.innerHTML = '';
+  for (let i = 1; i <= DI_COUNT; i++) {
+    di.innerHTML += `<div class="mini-switch">DI_${i}<div class="mini-led" id="di_led_${i}"></div><input type="checkbox" onchange="setTag('DI_${i}', this.checked)"></div>`;
+  }
+  for (let i = 1; i <= DO_COUNT; i++) {
+    doo.innerHTML += `<div class="mini-switch">DO_${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
+  }
+}
+
+function cycleHOA() {
+  hoaState = (hoaState + 1) % 3;
+  updateHOA();
+  scan();
+}
+
+function updateHOA() {
+  tags.Hand_Mode = (hoaState === 0);
+  tags.Off_Mode = (hoaState === 1);
+  tags.Auto_Mode = (hoaState === 2);
+
+  const knob = document.getElementById('knob_HOA');
+  const status = document.getElementById('status_HOA');
+  knob.className = 'knob';
+  if (hoaState === 0) {
+    knob.classList.add('hand');
+    status.textContent = 'HAND';
+    status.className = 'mode-status hand';
+  } else if (hoaState === 1) {
+    knob.classList.add('off');
+    status.textContent = 'OFF';
+    status.className = 'mode-status off';
+  } else {
+    knob.classList.add('auto');
+    status.textContent = 'AUTO';
+    status.className = 'mode-status on';
+  }
+}
+
+function parseLadder(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//'));
+  let logic = [];
+  let currentTags = [];
+  let currentInverts = [];
+
+  for (let line of lines) {
+    if (line.startsWith('|') && !line.includes(']') && !line.includes('(')) {
+      let raw = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
+      currentTags = [];
+      currentInverts = [];
+      for (let i = 0; i < raw.length; i++) {
+        let inv = false;
+        let token = raw[i];
+        if (token.startsWith('!')) { inv = true; token = token.slice(1); }
+        if ((raw[i] === '>=' || raw[i] === '<=' || raw[i] === '>' || raw[i] === '<') && i > 0 && i + 1 < raw.length) {
+          currentTags[currentTags.length - 1] += ' ' + raw[i] + ' ' + raw[i + 1];
+          i++;
+        } else {
+          currentTags.push(token);
+          currentInverts.push(inv);
+        }
+      }
+    } else if (line.includes('(TON)')) {
+      if (currentTags.length) {
+        const timerName = currentTags[currentTags.length - 1];
+        const conditions = currentTags.slice(0, -1);
+        const invs = currentInverts.slice(0, -1);
+        let enableExpr = 'true';
+        if (conditions.length) {
+          enableExpr = conditions.map((c, idx) => invs[idx] ? '!(' + c + ')' : c).join(' && ');
+        }
+        logic.push(`if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000 };`);
+        logic.push(`if ((${enableExpr}) || ${timerName}.EN) {`);
+        logic.push(`  ${timerName}.EN = true;`);
+        logic.push(`  if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`);
+        logic.push(`  else { ${timerName}.TT = false; ${timerName}.DN = true; ${timerName}.EN = false; ${timerName}.ACC = 0; }`);
+        logic.push(`} else {`);
+        logic.push(`  ${timerName}.EN = false; ${timerName}.TT = false; ${timerName}.DN = false; ${timerName}.ACC = 0;`);
+        logic.push(`}`);
+      }
+      currentTags = [];
+      currentInverts = [];
+    } else if (line.includes('( )')) {
+      if (currentTags.length) {
+        const coil = currentTags[currentTags.length - 1];
+        const conditions = currentTags.slice(0, -1);
+        const invs = currentInverts.slice(0, -1);
+        if (conditions.length) {
+          let parts = conditions.map((c, idx) => {
+            let expr = c;
+            if (c.includes('.TT')) expr = c;
+            if (invs[idx]) expr = '!(' + expr + ')';
+            return expr;
+          });
+          let expr = parts.join(' && ');
+          const alreadySetTrue = logic.some(l => l.includes(coil + ' = true'));
+          if (coil === 'Rise_Edge') {
+            logic.push(`Rise_Edge = (${expr}) && !AI_Run_WasHigh;`);
+          } else if (coil.startsWith('Step_')) {
+            logic.push(`if (${expr}) ${coil} = true;`);
+            logic.push(`else ${coil} = false;`);
+          } else if (expr.includes('>=') || expr.includes('<=')) {
+            if (!alreadySetTrue && expr.includes('>=')) {
+              logic.push(`if (${expr}) ${coil} = true;`);
+            } else {
+              logic.push(`if (${expr}) ${coil} = false;`);
+            }
+          } else {
+            logic.push(`${coil} = (${expr});`);
+          }
+        } else {
+          logic.push(`${coil} = true;`);
+        }
+      }
+      currentTags = [];
+      currentInverts = [];
+    }
+  }
+
+  if (!logic.length) {
+    logic.push('Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched && Auto_Mode;');
+    logic.push('Run_Lamp = Motor_Run;');
+    logic.push('Fault = EStop_Latched;');
+  }
+
+  logic.push('DO_1 = Motor_Run;');
+  logic.push('DO_3 = Run_Lamp;');
+  logic.push('DO_6 = Fault;');
+  return logic.join('\n');
+}
+
+function toStructuredText(code) {
+  return code
+    .split('\n')
+    .filter(line => line.includes('=') && !line.trim().startsWith('//'))
+    .map(line => {
+      let safe = line
+        .replace(/>=/g, '__GTE__')
+        .replace(/<=/g, '__LTE__')
+        .replace(/=/g, ':=')
+        .replace(/__GTE__/g, '>=')
+        .replace(/__LTE__/g, '<=')
+        .replace(/\|\|/g, 'OR')
+        .replace(/&&/g, 'AND')
+        .replace(/!/g, 'NOT ')
+        .trim();
+      return safe;
+    })
+    .join('\n');
+}
+
+function highlight(name, isXIC = true) {
+  const val = !!tags[name];
+  const trueState = isXIC ? val : !val;
+  return `<span class="${trueState ? 'contact-true' : 'contact-false'}">${name}</span>`;
+}
+
+function renderLadder() {
+  let html = currentLadderText
+    .replace(/Start_PB/g, highlight('Start_PB'))
+    .replace(/Stop_PB/g, highlight('Stop_PB', false))
+    .replace(/Enable_SW/g, highlight('Enable_SW'))
+    .replace(/EStop_Latched/g, highlight('EStop_Latched', false))
+    .replace(/Auto_Mode/g, highlight('Auto_Mode'))
+    .replace(/Hand_Mode/g, highlight('Hand_Mode'))
+    .replace(/Motor_Run/g, `<span class="${tags.Motor_Run?'coil-on':'coil-off'}">Motor_Run</span>`)
+    .replace(/Run_Lamp/g, `<span class="${tags.Run_Lamp?'coil-on':'coil-off'}">Run_Lamp</span>`)
+    .replace(/Fault/g, `<span class="${tags.Fault?'coil-on':'coil-off'}">Fault</span>`)
+    .replace(/Motor_Stop/g, `<span class="${tags.Motor_Stop?'coil-on':'coil-off'}">Motor_Stop</span>`)
+    .replace(/Warning/g, `<span class="${tags.Warning?'coil-on':'coil-off'}">Warning</span>`)
+    .replace(/Rise_Edge/g, `<span class="${tags.Rise_Edge?'coil-on':'coil-off'}">Rise_Edge</span>`)
+    .replace(/AI_Run_WasHigh/g, `<span class="${tags.AI_Run_WasHigh?'coil-on':'coil-off'}">AI_Run_WasHigh</span>`);
+
+  document.getElementById('ladderDisplay').innerHTML = html;
+  if (monitorWindow && !monitorWindow.closed) {
+    monitorWindow.document.open();
+    monitorWindow.document.write(`
+      <html><head><title>Live Ladder</title>
+      <style>
+        body { background: #0a0c10; color: #cfcfcf; font-family: Consolas, monospace; margin: 0; padding: 16px; }
+        pre { margin: 0; white-space: pre; }
+        .contact-true { color: #4caf50; font-weight: bold; }
+        .contact-false { color: #666; }
+        .coil-on { color: #4caf50; font-weight: bold; }
+        .coil-off { color: #888; }
+      </style></head>
+      <body><pre>${html}</pre></body></html>
+    `);
+    monitorWindow.document.close();
+  }
+}
+
+function updateST() {
+  document.getElementById('stView').textContent = toStructuredText(currentLogic);
+}
+
+function updateModeStatus(name, isOn) {
+  const knob = document.getElementById('knob_' + name);
+  const status = document.getElementById('status_' + name);
+  if (knob && name !== 'HOA') knob.classList.toggle('on', isOn);
+  if (status && name !== 'HOA') {
+    status.textContent = isOn ? 'ON' : 'OFF';
+    status.className = 'mode-status ' + (isOn ? 'on' : 'off');
+  }
+}
+
+function updatePanel() {
+  document.getElementById('light_Start').classList.toggle('on', tags.Start_PB);
+  document.getElementById('light_Stop').classList.toggle('on', !tags.Stop_PB);
+  document.getElementById('light_Warning').classList.toggle('on', tags.Warning);
+  document.getElementById('light_Running').classList.toggle('on', tags.Motor_Run);
+  document.getElementById('light_Fault').classList.toggle('on', tags.Fault || tags.EStop_Latched);
+  document.getElementById('ai1val').textContent = tags.AI_1;
+  document.getElementById('ai2val').textContent = tags.AI_2;
+  document.getElementById('ai3val').textContent = tags.AI_3;
+  document.getElementById('aiRunVal').textContent = Math.round(tags.AI_Run);
+  const t = tags.TON_1;
+  if (t) {
+    document.getElementById('timerAcc').textContent = t.ACC;
+    document.getElementById('timerStatus').textContent = t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle');
+  }
+  document.getElementById('scans').textContent = scanCount;
+  updateModeStatus('Remote', tags.Remote);
+  updateModeStatus('Enable', tags.Enable_SW);
+  for (let i = 1; i <= DI_COUNT; i++) {
+    const el = document.getElementById('di_led_' + i);
+    if (el) el.classList.toggle('on', tags['DI_' + i]);
+  }
+  for (let i = 1; i <= DO_COUNT; i++) {
+    const el = document.getElementById('do_led_' + i);
+    if (el) el.classList.toggle('on', tags['DO_' + i]);
+  }
+}
+
+function setTag(name, value) { tags[name] = value; scan(); }
+function setTimerPreset(ms) {
+  if (tags.TON_1) tags.TON_1.PRE = parseInt(ms) || 10000;
+}
+function toggleTag(name) { tags[name] = !tags[name]; scan(); }
+
+function estop() {
+  tags.EStop = true;
+  tags.EStop_Latched = true;
+  tags.Motor_Run = false;
+  tags.Fault = true;
+  scan();
+  setTimeout(() => { tags.EStop = false; }, 400);
+}
+
+function esdReset() {
+  if (!tags.EStop) {
+    tags.EStop_Latched = false;
+    tags.Fault = false;
+    scan();
+  }
+}
+
+function scan() {
+  tags.AI_Run += aiRunDir * 0.8;
+  if (tags.AI_Run >= 100) { tags.AI_Run = 100; aiRunDir = -1; }
+  if (tags.AI_Run <= 0) { tags.AI_Run = 0; aiRunDir = 1; }
+
+  if (logicFn) {
+    try {
+      logicFn();
+      if (tags.AI_Run < 60) tags.AI_Run_WasHigh = false;
+      document.getElementById('error').textContent = '';
+    } catch (e) {
+      document.getElementById('error').textContent = 'Logic error: ' + e.message;
+    }
+  }
+  if (tags.EStop || tags.EStop_Latched) tags.Motor_Run = false;
+
+  const tm = tags.Start_Timer;
+  if (tags.Auto_Mode && !tags.EStop_Latched) {
+    tm.EN = true;
+    if (tm.ACC < tm.PRE) { tm.ACC += SCAN_MS; tm.TT = true; tm.DN = false; }
+    else { tm.ACC = tm.PRE; tm.TT = false; tm.DN = true; }
+  } else {
+    tm.EN = tm.TT = tm.DN = false; tm.ACC = 0;
+  }
+
+  scanCount++;
+  updatePanel();
+  renderLadder();
+  updateST();
+}
+
+function updatePLC() {
+  currentLadderText = document.getElementById('ladderEditor').value;
+  currentLogic = parseLadder(currentLadderText);
+  try {
+    logicFn = function() { with (tags) { eval(currentLogic); } };
+    document.getElementById('error').textContent = 'PLC updated. Step bits are latches.';
+    updateST();
+    renderLadder();
+    scan();
+  } catch (e) {
+    document.getElementById('error').textContent = 'Update error: ' + e.message;
+  }
+}
+
+function openMonitor() {
+  monitorWindow = window.open('', 'PLC_Ladder', 'width=740,height=820');
+  if (monitorWindow) {
+    monitorWindow.document.title = 'Live Ladder';
+    renderLadder();
+  }
+}
+
+function openCheat() {
+  const w = window.open('', 'PLC_CheatSheet', 'width=720,height=780,resizable=yes');
+  if (w) {
+    w.document.title = 'Ladder Cheat Sheet';
+    w.document.body.style.background = '#22252b';
+    w.document.body.style.color = '#e0e0e0';
+    w.document.body.style.fontFamily = 'Segoe UI, system-ui, sans-serif';
+    w.document.body.style.padding = '16px';
+    w.document.body.innerHTML = document.getElementById('cheatModal').querySelector('.modal-content').innerHTML;
+  }
+}
+function closeCheat() {
+  document.getElementById('cheatModal').style.display = 'none';
+}
+window.onclick = function(event) {
+  const modal = document.getElementById('cheatModal');
+  if (event.target == modal) modal.style.display = 'none';
+}
+
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem('plcsim_saves') || '{}'); }
+  catch(e) { return {}; }
+}
+function setSaved(obj) {
+  localStorage.setItem('plcsim_saves', JSON.stringify(obj));
+}
+function refreshSavedList() {
+  const sel = document.getElementById('savedList');
+  if (!sel) return;
+  const saves = getSaved();
+  sel.innerHTML = '<option value="">-- saved programs --</option>';
+  Object.keys(saves).sort().forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    sel.appendChild(opt);
+  });
+}
+function saveLadder() {
+  const name = prompt('Save as (name):');
+  if (!name) return;
+  const saves = getSaved();
+  if (saves[name] && !confirm('Overwrite existing save "' + name + '"?')) return;
+  saves[name] = document.getElementById('ladderEditor').value;
+  setSaved(saves);
+  refreshSavedList();
+  alert('Saved: ' + name);
+}
+function deleteLadder() {
+  const saves = getSaved();
+  const names = Object.keys(saves).sort();
+  if (!names.length) { alert('No saved programs.'); return; }
+  const sel = document.getElementById('savedList');
+  const name = sel && sel.value ? sel.value : null;
+  if (!name) {
+    alert('Select a program from the dropdown first, then click Delete.');
+    return;
+  }
+  if (!confirm('Delete "' + name + '"?')) return;
+  delete saves[name];
+  setSaved(saves);
+  refreshSavedList();
+  alert('Deleted: ' + name);
+}
+function loadLadder() {
+  const saves = getSaved();
+  const names = Object.keys(saves);
+  if (!names.length) { alert('No saved programs yet.'); return; }
+  const name = prompt('Load which?\n' + names.join('\n'));
+  if (!name || !saves[name]) return;
+  document.getElementById('ladderEditor').value = saves[name];
+  currentLadderText = saves[name];
+  updateST();
+  renderLadder();
+  alert('Loaded: ' + name + '\nClick Update PLC to run it.');
+}
+function loadSelected() {
+  const sel = document.getElementById('savedList');
+  const name = sel.value;
+  if (!name) return;
+  const saves = getSaved();
+  if (saves[name]) {
+    document.getElementById('ladderEditor').value = saves[name];
+    currentLadderText = saves[name];
+    updateST();
+    renderLadder();
+  }
+}
+
+refreshSavedList();
+initTags();
+buildIO();
+updatePLC();
+setInterval(scan, SCAN_MS);
+</script>
+</body>
+</html>
