@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>ControlLogix PLC Simulator | ScadaToolbox</title>
+<title>PLC Sim</title>
 <style>
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 18px 0 6px 0; font-size: 1.5rem; text-align: center; }
@@ -220,6 +220,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 |----] [----------------------------( )-----|
     </textarea>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
+    <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
     <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
     <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
@@ -236,7 +237,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
   </div>
 </div>
 
-<h1>ControlLogix PLC Simulator</h1>
+<h1>PLC Sim</h1>
 <div class="subtitle">v0.43 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div id="cheatModal" class="modal">
@@ -1410,29 +1411,30 @@ function deleteLadder() {
   refreshSavedList();
   alert('Deleted: ' + name);
 }
+function loadSaved(name) {
+  const saves = getSaved();
+  if (!name || !saves[name]) return;
+  const intoPlc = confirm('Load into PLC now?');
+  document.getElementById('ladderEditor').value = saves[name];
+  if (intoPlc) updatePLC();
+}
+function newLadder() {
+  if (!confirm('Clear the editor and start a new ladder?')) return;
+  document.getElementById('ladderEditor').value = '// New ladder\n';
+}
 function loadLadder() {
   const saves = getSaved();
   const names = Object.keys(saves);
   if (!names.length) { alert('No saved programs yet.'); return; }
   const name = prompt('Load which?\n' + names.join('\n'));
   if (!name || !saves[name]) return;
-  document.getElementById('ladderEditor').value = saves[name];
-  currentLadderText = saves[name];
-  updateST();
-  renderLadder();
-  alert('Loaded: ' + name + '\nClick Update PLC to run it.');
+  loadSaved(name);
 }
 function loadSelected() {
   const sel = document.getElementById('savedList');
   const name = sel.value;
   if (!name) return;
-  const saves = getSaved();
-  if (saves[name]) {
-    document.getElementById('ladderEditor').value = saves[name];
-    currentLadderText = saves[name];
-    updateST();
-    renderLadder();
-  }
+  loadSaved(name);
 }
 
 refreshSavedList();
