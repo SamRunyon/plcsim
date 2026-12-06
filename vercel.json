@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/ladder.js": {
+      "maxDuration": 60
+    }
+  }
+}

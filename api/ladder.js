@@ -1,31 +1,7 @@
-const SYSTEM = [
-  'You write pure ASCII ladder for a browser PLC trainer.',
-  'Output only the ladder. No markdown, no structured text, no explanation.',
-  'Each rung is a tag line that starts with | followed by a symbol line.',
-  'Use ( ) for OTE, (U) for unlatch, (TON) for a timer, and (RES) to reset TON_1.',
-  'A seal branch is a later line that names only the coil and has no symbol line.',
-  'Comments start with //.',
-  'Use only these tags: Start_PB, Stop_PB, Enable_SW, EStop_Latched, Motor_Run, Run_Lamp, Fault, Warning, Motor_Stop, AI_1, AI_2, AI_3, AI_Run, Rise_Edge, AI_Run_WasHigh, Hand_Mode, Off_Mode, Auto_Mode, Remote, Cycle_Enable, TON_1, DI_1 DI_2 DI_3 DI_4 DI_5 DI_6 DI_7 DI_8, DO_1 DO_2 DO_3 DO_4 DO_5 DO_6 DO_7 DO_8.',
-  'Map a level or a pump to AI_Run and Motor_Run unless the user names AI_1, AI_2, or AI_3.',
-  'Put the start compare and the stop compare on Motor_Run. Put !Off_Mode, !EStop_Latched, and !Fault on the start rung.',
-  'Then unlatch Motor_Run from Off_Mode, from EStop_Latched, and from Fault.',
-  'If the user asks for a warning while running, coil Warning from Motor_Run and unlatch Warning the same three ways.',
-  'If the user asks for a rising warning, use Rise_Edge, TON_1, TON_1.TT, AI_Run_WasHigh, and (RES) on EStop_Latched.',
-  'If the user does not ask for a warning, do not write Warning or any other unused coil.',
-  'Match the start level, stop level, and safety in the user description.',
-  'Example:',
-  '// Pure ladder only',
-  '| AI_Run >= 70  !Off_Mode  !EStop_Latched  !Fault  Motor_Run',
-  '|----( )-----|',
-  '| AI_Run <= 30  Motor_Run',
-  '|----( )-----|',
-  '| Off_Mode  Motor_Run',
-  '|----(U)-----|',
-  '| EStop_Latched  Motor_Run',
-  '|----(U)-----|',
-  '| Fault  Motor_Run',
-  '|----(U)-----|'
-].join('\n');
+const prompts = require('./prompts.json');
+
+const ALLOWED = {};
+prompts.allowedTags.forEach((name) => { ALLOWED[name] = 1; });
 
 function ladderText(data) {
   if (data && typeof data.output_text === 'string' && data.output_text.trim()) return data.output_text;
@@ -42,6 +18,115 @@ function ladderText(data) {
   return chunks.join('\n');
 }
 
+function cleanLadder(text) {
+  let raw = String(text || '').replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, '').trim();
+  const start = raw.indexOf('//');
+  const bar = raw.indexOf('|');
+  const cut = start >= 0 && (bar < 0 || start < bar) ? start : bar;
+  if (cut > 0) raw = raw.slice(cut);
+  return raw.trim();
+}
+
+function tagsInLadder(text) {
+  const found = [];
+  String(text || '').split('\n').forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|') || trimmed.indexOf('----') >= 0 || trimmed.indexOf('(') >= 0) return;
+    trimmed.replace(/\|/g, ' ').trim().split(/\s+/).forEach((tok) => {
+      const base = tok.replace(/^!/, '').split(/[.<>=]/)[0];
+      if (base && /[A-Za-z_]/.test(base)) found.push(base);
+    });
+  });
+  return found;
+}
+
+function ladderProblem(text) {
+  const clean = cleanLadder(text);
+  if (!clean || clean.indexOf('|') < 0) return 'The ladder has no ASCII rungs.';
+  if (/:=|END_IF/i.test(clean)) return 'The ladder is structured text.';
+  const tight = clean.split('\n').some((line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) return false;
+    return /[A-Za-z0-9_](?:<=|>=|<|>)/.test(trimmed) || /(?:<=|>=|<|>)[A-Za-z0-9_]/.test(trimmed);
+  });
+  if (tight) return 'Comparisons need spaces around the operator.';
+  const tags = tagsInLadder(clean);
+  if (!tags.length) return 'The ladder has no tag lines.';
+  const bad = tags.filter((name) => !ALLOWED[name]);
+  if (bad.length) return 'Unknown tag ' + bad[0] + '.';
+  if (tags.indexOf('Motor_Run') < 0) return 'Motor_Run is missing.';
+  if (tags.indexOf('Off_Mode') < 0) return 'Off_Mode is missing.';
+  if (tags.indexOf('EStop_Latched') < 0) return 'EStop_Latched is missing.';
+  if (tags.indexOf('Fault') < 0) return 'Fault is missing.';
+  if (clean.indexOf('|----( )-----|') < 0) return 'The run rung needs an ASCII coil symbol.';
+  return '';
+}
+
+function readBody(req) {
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch (e) { body = {}; }
+  }
+  return body || {};
+}
+
+async function complete(key, system, user, schemaName, schema) {
+  const response = await fetch('https://api.x.ai/v1/responses', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + key
+    },
+    body: JSON.stringify({
+      model: prompts.model,
+      store: false,
+      input: [
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ],
+      text: {
+        format: {
+          type: 'json_schema',
+          name: schemaName,
+          schema: schema,
+          strict: true
+        }
+      }
+    })
+  });
+  let data = {};
+  try { data = await response.json(); } catch (e) { data = {}; }
+  if (!response.ok) {
+    const err = new Error('AI request failed');
+    err.status = 502;
+    throw err;
+  }
+  let parsed;
+  try { parsed = JSON.parse(ladderText(data)); } catch (e) { parsed = null; }
+  if (!parsed || typeof parsed !== 'object') {
+    const err = new Error('AI request failed');
+    err.status = 502;
+    throw err;
+  }
+  return parsed;
+}
+
+function questionsProblem(questions) {
+  if (!Array.isArray(questions) || questions.length < 3 || questions.length > 6) {
+    return 'The AI did not return 3 to 6 questions.';
+  }
+  const seen = {};
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i] || {};
+    const id = String(q.id || '');
+    const ask = String(q.ask || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(id) || seen[id]) return 'The AI returned an unusable question.';
+    if (ask.length < 8 || ask.length > 400) return 'The AI returned an unusable question.';
+    seen[id] = 1;
+  }
+  return '';
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'POST only' });
@@ -52,39 +137,67 @@ module.exports = async (req, res) => {
     res.status(503).json({ error: 'AI is not configured' });
     return;
   }
-  let body = req.body;
-  if (typeof body === 'string') {
-    try { body = JSON.parse(body); } catch (e) { body = {}; }
-  }
-  const description = String((body && body.description) || '').slice(0, 2000).trim();
+  const body = readBody(req);
+  const step = String(body.step || '');
+  const description = String(body.description || '').slice(0, 2000).trim();
   if (!description) {
-    res.status(400).json({ error: 'Describe the ladder' });
+    res.status(400).json({ error: 'Describe the project' });
     return;
   }
   try {
-    const response = await fetch('https://api.x.ai/v1/responses', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + key
-      },
-      body: JSON.stringify({
-        model: 'grok-4.7',
-        store: false,
-        input: [
-          { role: 'system', content: SYSTEM },
-          { role: 'user', content: description }
-        ]
-      })
-    });
-    const data = await response.json();
-    const ladder = ladderText(data);
-    if (!response.ok || !ladder.trim()) {
-      res.status(502).json({ error: 'AI request failed' });
+    if (step === 'questions') {
+      const parsed = await complete(
+        key,
+        prompts.questionsSystem,
+        description,
+        'wizard_questions',
+        prompts.questionsSchema
+      );
+      const problem = questionsProblem(parsed.questions);
+      if (problem) {
+        res.status(502).json({ error: problem });
+        return;
+      }
+      res.status(200).json({
+        questions: parsed.questions.map((q) => ({ id: String(q.id), ask: String(q.ask).trim() }))
+      });
       return;
     }
-    res.status(200).json({ ladder: ladder });
+    if (step === 'ladder') {
+      const answers = Array.isArray(body.answers) ? body.answers.slice(0, 6) : [];
+      if (!answers.length) {
+        res.status(400).json({ error: 'Answer the questions first' });
+        return;
+      }
+      const lines = answers.map((item) => {
+        const ask = String(item.ask || '').slice(0, 400).trim();
+        const answer = String(item.answer || '').slice(0, 500).trim();
+        return 'Question: ' + ask + '\nAnswer: ' + answer;
+      });
+      const repair = String(body.repair || '').slice(0, 500).trim();
+      let user = 'Project:\n' + description + '\n\n' + lines.join('\n\n');
+      if (repair) user += '\n\nThe previous ladder was rejected: ' + repair + '\nWrite a new ladder that fixes that.';
+      const parsed = await complete(
+        key,
+        prompts.ladderSystem,
+        user,
+        'wizard_ladder',
+        prompts.ladderSchema
+      );
+      const ladder = cleanLadder(parsed.ladder);
+      const problem = ladderProblem(ladder);
+      if (problem) {
+        res.status(422).json({ error: problem });
+        return;
+      }
+      res.status(200).json({
+        ladder: ladder,
+        explanation: String(parsed.explanation || '').trim().slice(0, 400)
+      });
+      return;
+    }
+    res.status(400).json({ error: 'Unknown step' });
   } catch (e) {
-    res.status(502).json({ error: 'AI request failed' });
+    res.status(e.status || 502).json({ error: 'AI request failed' });
   }
 };
