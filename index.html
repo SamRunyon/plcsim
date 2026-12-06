@@ -265,18 +265,6 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 <h1>PLC Sim</h1>
 <div class="subtitle">v0.43 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
-<div id="wizardModal" class="modal">
-  <div class="modal-content">
-    <span class="close" onclick="closeWizard()">&times;</span>
-    <h3>Ladder Wizard</h3>
-    <p>Describe the project. The AI asks follow-up questions, then writes the ladder and loads it.</p>
-    <textarea id="wizardText" placeholder="Describe the equipment, how it starts and stops, and the trips."></textarea>
-    <button class="btn btn-start" type="button" onclick="askWizard()">Ask questions</button>
-    <div id="wizardQuestions"></div>
-    <div id="wizardStatus" class="wizard-status"></div>
-  </div>
-</div>
-
 <div id="cheatModal" class="modal">
   <div class="modal-content">
     <span class="close" onclick="closeCheat()">&times;</span>
@@ -1394,20 +1382,59 @@ const WIZARD_TAGS = {
 var wizardQuestions = [];
 var wizardDescription = '';
 var wizardBusy = false;
+var wizardWindow = null;
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
 }
+function wizardDoc() {
+  if (!wizardWindow || wizardWindow.closed) return null;
+  return wizardWindow.document;
+}
+function wizardEl(id) {
+  const doc = wizardDoc();
+  return doc ? doc.getElementById(id) : null;
+}
 function openWizard() {
-  document.getElementById('wizardModal').style.display = 'block';
+  if (wizardWindow && !wizardWindow.closed) {
+    wizardWindow.focus();
+    return;
+  }
+  wizardWindow = window.open('', 'PLC_Wizard', 'width=640,height=740,resizable=yes,scrollbars=yes');
+  if (!wizardWindow) return;
+  const doc = wizardWindow.document;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ladder Wizard</title><style>'
+    + 'body{margin:0;background:#22252b;color:#e0e0e0;font-family:Segoe UI,system-ui,sans-serif;}'
+    + '.wrap{padding:16px 18px 28px;}'
+    + 'h3{color:#ffb86b;margin:0 0 8px;}'
+    + 'p{margin:0 0 8px;font-size:14px;line-height:1.4;}'
+    + '.wizard-status{color:#b7f5c8;font-size:13px;margin-top:8px;white-space:pre-wrap;}'
+    + '.wizard-q{display:block;margin:10px 0;}'
+    + '.wizard-q span{display:block;margin-bottom:4px;}'
+    + '#wizardText,.wizard-q input{width:100%;box-sizing:border-box;background:#0f1116;color:#e0e0e0;border:1px solid #444;border-radius:4px;padding:6px;font:inherit;}'
+    + '#wizardText{height:120px;margin:6px 0;resize:vertical;}'
+    + '.btn{padding:6px 10px;border:none;border-radius:6px;font-weight:600;cursor:pointer;color:#fff;margin:3px 3px 3px 0;font-size:12px;}'
+    + '.btn-start{background:#4caf50;}'
+    + '</style></head><body><div class="wrap">'
+    + '<h3>Ladder Wizard</h3>'
+    + '<p>Describe the project. The AI asks follow-up questions, then writes the ladder and loads it. Drag this window wherever you want it.</p>'
+    + '<textarea id="wizardText" placeholder="Describe the equipment, how it starts and stops, and the trips."></textarea>'
+    + '<button class="btn btn-start" type="button" onclick="opener.askWizard()">Ask questions</button>'
+    + '<div id="wizardQuestions"></div>'
+    + '<div id="wizardStatus" class="wizard-status"></div>'
+    + '</div></body></html>');
+  doc.close();
+  wizardWindow.focus();
 }
 function closeWizard() {
-  document.getElementById('wizardModal').style.display = 'none';
+  if (wizardWindow && !wizardWindow.closed) wizardWindow.close();
 }
 function wizardStatus(text, bad) {
-  const el = document.getElementById('wizardStatus');
+  const el = wizardEl('wizardStatus');
+  if (!el) return;
   el.textContent = text;
   el.style.color = bad ? '#f44336' : '#b7f5c8';
 }
@@ -1488,10 +1515,17 @@ async function postWizard(body) {
 async function askWizard() {
   if (wizardBusy) return;
   wizardBusy = true;
-  const description = document.getElementById('wizardText').value.trim();
+  if (!wizardDoc()) openWizard();
+  const textEl = wizardEl('wizardText');
+  const questionBox = wizardEl('wizardQuestions');
+  if (!textEl || !questionBox) {
+    wizardBusy = false;
+    return;
+  }
+  const description = textEl.value.trim();
   wizardDescription = description;
   wizardQuestions = [];
-  document.getElementById('wizardQuestions').innerHTML = '';
+  questionBox.innerHTML = '';
   try {
     if (!description) {
       wizardStatus('Describe the project first.', true);
@@ -1515,10 +1549,11 @@ async function askWizard() {
     if (wizardQuestions.length < 3 || wizardQuestions.length > 6) {
       throw new Error('The AI did not return 3 to 6 questions.');
     }
-    const box = document.getElementById('wizardQuestions');
+    const box = wizardEl('wizardQuestions');
+    if (!box) return;
     box.innerHTML = wizardQuestions.map((q, i) => {
       return '<label class="wizard-q"><span>' + escapeHtml(q.ask) + '</span><input id="wizA' + i + '" data-qid="' + escapeHtml(q.id) + '" type="text"></label>';
-    }).join('') + '<button class="btn btn-start" type="button" onclick="buildWizardLadder()">Build ladder</button>';
+    }).join('') + '<button class="btn btn-start" type="button" onclick="opener.buildWizardLadder()">Build ladder</button>';
     wizardStatus('Answer the questions, then build the ladder.', false);
   } catch (e) {
     wizardQuestions = [];
@@ -1533,8 +1568,9 @@ async function buildWizardLadder() {
     wizardStatus('Ask the questions first.', true);
     return;
   }
+  const doc = wizardDoc();
   const answers = wizardQuestions.map((q, i) => {
-    const input = document.getElementById('wizA' + i);
+    const input = doc ? doc.getElementById('wizA' + i) : null;
     return { id: q.id, ask: q.ask, answer: input ? input.value.trim() : '' };
   });
   if (answers.some((item) => !item.answer)) {
@@ -1610,7 +1646,6 @@ function closeCheat() {
 }
 window.onclick = function(event) {
   if (event.target == document.getElementById('cheatModal')) closeCheat();
-  if (event.target == document.getElementById('wizardModal')) closeWizard();
 }
 
 function getSaved() {
