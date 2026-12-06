@@ -22,6 +22,8 @@ h1 { color: #ff6b35; margin: 18px 0 6px 0; font-size: 1.5rem; text-align: center
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
 h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #ffb86b; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.panel-head h2 { margin: 0; }
 .panel-box { background: #c8c8c8; color: #222; border-radius: 8px; padding: 14px; box-shadow: inset 0 0 0 2px #999, 0 4px 12px rgba(0,0,0,0.4); }
 .top-lights { display: flex; gap: 6px; justify-content: space-around; margin-bottom: 12px; flex-wrap: wrap; }
 .indicator { text-align: center; font-size: 9px; font-weight: 700; }
@@ -90,7 +92,11 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 <body>
 <div class="layout">
   <div class="card">
-    <h2>Control Panel (Tag Names)</h2>
+    <div class="panel-head">
+      <h2>Control Panel (Tag Names)</h2>
+      <button class="btn btn-info" onclick="popOutPanel()">Pop Out Panel</button>
+    </div>
+    <div id="controlPanel">
     <div class="panel-box">
       <div class="top-lights">
         <div class="indicator"><span class="tag-label">Start_PB</span><br>
@@ -145,9 +151,9 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
       <div class="analog-section">
         <h3>ANALOG INPUTS</h3>
         <div class="analog-row">
-          <div class="analog-knob"><span class="tag-label">AI_1</span> (manual)<br><input type="range" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
-          <div class="analog-knob"><span class="tag-label">AI_2</span> (manual)<br><input type="range" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
-          <div class="analog-knob"><span class="tag-label">AI_3</span> (manual)<br><input type="range" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_1</span> (manual)<br><input type="range" id="ai1slider" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_2</span> (manual)<br><input type="range" id="ai2slider" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
+          <div class="analog-knob"><span class="tag-label">AI_3</span> (manual)<br><input type="range" id="ai3slider" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
         </div>
         <div class="running-analog">
           <span class="tag-label">AI_Run</span> (continuous 0-100)<br>
@@ -167,6 +173,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
       </div>
     </div>
     <div class="status">Scans: <span class="scan" id="scans">0</span></div>
+    </div>
   </div>
 
   <div class="card">
@@ -281,6 +288,7 @@ let scanCount = 0;
 let logicFn = null;
 const SCAN_MS = 100;
 let monitorWindow = null;
+let panelWindow = null;
 const DI_COUNT = 8;
 const DO_COUNT = 8;
 let aiRunDir = 1;
@@ -325,16 +333,33 @@ function initTags() {
   updateHOA();
 }
 
+function panelRoots() {
+  const roots = [];
+  const main = document.getElementById('controlPanel');
+  if (main) roots.push(main);
+  if (panelWindow && !panelWindow.closed) {
+    const pop = panelWindow.document.getElementById('controlPanel');
+    if (pop) roots.push(pop);
+  }
+  return roots;
+}
+function $id(root, id) {
+  return root.querySelector('#' + id);
+}
 function buildIO() {
-  const di = document.getElementById('diRow');
-  const doo = document.getElementById('doRow');
-  di.innerHTML = ''; doo.innerHTML = '';
-  for (let i = 1; i <= DI_COUNT; i++) {
-    di.innerHTML += `<div class="mini-switch">DI_${i}<div class="mini-led" id="di_led_${i}"></div><input type="checkbox" onchange="setTag('DI_${i}', this.checked)"></div>`;
-  }
-  for (let i = 1; i <= DO_COUNT; i++) {
-    doo.innerHTML += `<div class="mini-switch">DO_${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
-  }
+  panelRoots().forEach((root) => {
+    const di = $id(root, 'diRow');
+    const doo = $id(root, 'doRow');
+    if (!di || !doo) return;
+    di.innerHTML = '';
+    doo.innerHTML = '';
+    for (let i = 1; i <= DI_COUNT; i++) {
+      di.innerHTML += `<div class="mini-switch">DI_${i}<div class="mini-led" id="di_led_${i}"></div><input type="checkbox" id="di_chk_${i}" onchange="setTag('DI_${i}', this.checked)"></div>`;
+    }
+    for (let i = 1; i <= DO_COUNT; i++) {
+      doo.innerHTML += `<div class="mini-switch">DO_${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
+    }
+  });
 }
 
 function cycleHOA() {
@@ -347,23 +372,27 @@ function updateHOA() {
   tags.Hand_Mode = (hoaState === 0);
   tags.Off_Mode = (hoaState === 1);
   tags.Auto_Mode = (hoaState === 2);
-
-  const knob = document.getElementById('knob_HOA');
-  const status = document.getElementById('status_HOA');
-  knob.className = 'knob';
+  let cls = 'off';
+  let label = 'OFF';
+  let statusCls = 'mode-status off';
   if (hoaState === 0) {
-    knob.classList.add('hand');
-    status.textContent = 'HAND';
-    status.className = 'mode-status hand';
-  } else if (hoaState === 1) {
-    knob.classList.add('off');
-    status.textContent = 'OFF';
-    status.className = 'mode-status off';
-  } else {
-    knob.classList.add('auto');
-    status.textContent = 'AUTO';
-    status.className = 'mode-status on';
+    cls = 'hand';
+    label = 'HAND';
+    statusCls = 'mode-status hand';
+  } else if (hoaState === 2) {
+    cls = 'auto';
+    label = 'AUTO';
+    statusCls = 'mode-status on';
   }
+  panelRoots().forEach((root) => {
+    const knob = $id(root, 'knob_HOA');
+    const status = $id(root, 'status_HOA');
+    if (knob) knob.className = 'knob ' + cls;
+    if (status) {
+      status.textContent = label;
+      status.className = statusCls;
+    }
+  });
 }
 
 function _beginScan() {
@@ -594,13 +623,15 @@ function _div(dest, a, b, enable) { if (enable) _store(dest, _num(b) === 0 ? 0 :
 function _mov(dest, src, enable) { if (enable) _store(dest, src); }
 
 function setLamp(name, on) {
-  const el = document.getElementById('light_' + name);
-  if (el) el.classList.toggle('on', !!on);
-  const cap = document.getElementById('cap_' + name);
-  if (cap) {
-    cap.textContent = on ? 'ON' : 'OFF';
-    cap.classList.toggle('on', !!on);
-  }
+  panelRoots().forEach((root) => {
+    const el = $id(root, 'light_' + name);
+    if (el) el.classList.toggle('on', !!on);
+    const cap = $id(root, 'cap_' + name);
+    if (cap) {
+      cap.textContent = on ? 'ON' : 'OFF';
+      cap.classList.toggle('on', !!on);
+    }
+  });
 }
 
 let stepLightKey = '';
@@ -629,26 +660,33 @@ function updateStepLights() {
     if (ao !== bo) return ao - bo;
     return a.localeCompare(b);
   });
-  const row = document.getElementById('stepLights');
   const key = names.join(',');
-  if (row && key !== stepLightKey) {
+  if (key !== stepLightKey) {
     stepLightKey = key;
-    row.innerHTML = names.map((name) => lampHtml(name, stepColor(name))).join('');
+    const html = names.map((name) => lampHtml(name, stepColor(name))).join('');
+    panelRoots().forEach((root) => {
+      const row = $id(root, 'stepLights');
+      if (row) row.innerHTML = html;
+    });
   }
   names.forEach((name) => setLamp(name, !!tags[name]));
-  const now = document.getElementById('stepNow');
-  if (now) {
-    const active = names.filter((name) => tags[name]);
-    now.textContent = active.length ? active.join('   ') : 'No Step_ bits in this ladder';
-  }
+  const active = names.filter((name) => tags[name]);
+  const text = active.length ? active.join('   ') : 'No Step_ bits in this ladder';
+  panelRoots().forEach((root) => {
+    const now = $id(root, 'stepNow');
+    if (now) now.textContent = text;
+  });
 }
 function updateCoilLights() {
   const names = ladderCoils.slice();
-  const row = document.getElementById('coilLights');
   const key = names.join(',');
-  if (row && key !== coilLightKey) {
+  if (key !== coilLightKey) {
     coilLightKey = key;
-    row.innerHTML = names.map((name) => lampHtml(name, coilColor(name))).join('');
+    const html = names.map((name) => lampHtml(name, coilColor(name))).join('');
+    panelRoots().forEach((root) => {
+      const row = $id(root, 'coilLights');
+      if (row) row.innerHTML = html;
+    });
   }
   names.forEach((name) => setLamp(name, !!tags[name]));
 }
@@ -662,8 +700,6 @@ function bitCell(on) {
   return '<td class="' + (on ? 'bit-on' : '') + '">' + (on ? '1' : '0') + '</td>';
 }
 function updateInstrStatus() {
-  const box = document.getElementById('instrStatus');
-  if (!box) return;
   const timers = [];
   const counters = [];
   Object.keys(tags).forEach((key) => {
@@ -693,7 +729,11 @@ function updateInstrStatus() {
     });
     html += '</table>';
   }
-  box.innerHTML = html || 'No timers or counters yet';
+  const text = html || 'No timers or counters yet';
+  panelRoots().forEach((root) => {
+    const box = $id(root, 'instrStatus');
+    if (box) box.innerHTML = text;
+  });
 }
 
 const LADDER_OPS = {
@@ -1128,44 +1168,70 @@ function updateST() {
 }
 
 function updateModeStatus(name, isOn) {
-  const knob = document.getElementById('knob_' + name);
-  const status = document.getElementById('status_' + name);
-  if (knob && name !== 'HOA') knob.classList.toggle('on', isOn);
-  if (status && name !== 'HOA') {
-    status.textContent = isOn ? 'ON' : 'OFF';
-    status.className = 'mode-status ' + (isOn ? 'on' : 'off');
-  }
+  if (name === 'HOA') return;
+  panelRoots().forEach((root) => {
+    const knob = $id(root, 'knob_' + name);
+    const status = $id(root, 'status_' + name);
+    if (knob) knob.classList.toggle('on', !!isOn);
+    if (status) {
+      status.textContent = isOn ? 'ON' : 'OFF';
+      status.className = 'mode-status ' + (isOn ? 'on' : 'off');
+    }
+  });
 }
 
 function updatePanel() {
+  const roots = panelRoots();
+  function text(id, value) {
+    roots.forEach((root) => {
+      const el = $id(root, id);
+      if (el) el.textContent = value;
+    });
+  }
+  function syncValue(id, value) {
+    roots.forEach((root) => {
+      const el = $id(root, id);
+      if (!el || el.ownerDocument.activeElement === el) return;
+      const next = String(value);
+      if (el.value !== next) el.value = next;
+    });
+  }
   setLamp('Start', tags.Start_PB);
   setLamp('Stop', tags.Stop_PB);
   setLamp('EStop_Latched', tags.EStop_Latched);
   updateCoilLights();
   updateStepLights();
-  document.getElementById('ai1val').textContent = tags.AI_1;
-  document.getElementById('ai2val').textContent = tags.AI_2;
-  document.getElementById('ai3val').textContent = tags.AI_3;
-  document.getElementById('aiRunVal').textContent = Math.round(tags.AI_Run);
+  text('ai1val', tags.AI_1);
+  text('ai2val', tags.AI_2);
+  text('ai3val', tags.AI_3);
+  text('aiRunVal', Math.round(tags.AI_Run));
+  syncValue('ai1slider', tags.AI_1);
+  syncValue('ai2slider', tags.AI_2);
+  syncValue('ai3slider', tags.AI_3);
   const t = tags.TON_1;
   if (t) {
-    document.getElementById('timerAcc').textContent = t.ACC;
-    document.getElementById('timerStatus').textContent = t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle');
-    const preset = document.getElementById('timerPreset');
-    if (preset && document.activeElement !== preset) preset.value = t.PRE;
+    text('timerAcc', t.ACC);
+    text('timerStatus', t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle'));
+    syncValue('timerPreset', t.PRE);
   }
-  document.getElementById('scans').textContent = scanCount;
+  text('scans', scanCount);
   updateInstrStatus();
   updateModeStatus('Remote', tags.Remote);
   updateModeStatus('Enable', tags.Enable_SW);
   updateModeStatus('Cycle_Enable', tags.Cycle_Enable);
   for (let i = 1; i <= DI_COUNT; i++) {
-    const el = document.getElementById('di_led_' + i);
-    if (el) el.classList.toggle('on', tags['DI_' + i]);
+    roots.forEach((root) => {
+      const el = $id(root, 'di_led_' + i);
+      if (el) el.classList.toggle('on', !!tags['DI_' + i]);
+      const chk = $id(root, 'di_chk_' + i);
+      if (chk && chk.ownerDocument.activeElement !== chk) chk.checked = !!tags['DI_' + i];
+    });
   }
   for (let i = 1; i <= DO_COUNT; i++) {
-    const el = document.getElementById('do_led_' + i);
-    if (el) el.classList.toggle('on', tags['DO_' + i]);
+    roots.forEach((root) => {
+      const el = $id(root, 'do_led_' + i);
+      if (el) el.classList.toggle('on', !!tags['DO_' + i]);
+    });
   }
 }
 
@@ -1254,6 +1320,30 @@ function openMonitor() {
     monitorWindow.document.title = 'Live Ladder';
     renderLadder();
   }
+}
+
+function popOutPanel() {
+  if (panelWindow && !panelWindow.closed) {
+    panelWindow.focus();
+    return;
+  }
+  panelWindow = window.open('', 'PLC_Panel', 'width=560,height=920,resizable=yes,scrollbars=yes');
+  if (!panelWindow) return;
+  const styleEl = document.querySelector('style');
+  const css = styleEl ? styleEl.textContent : '';
+  const panel = document.getElementById('controlPanel');
+  const doc = panelWindow.document;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Control Panel</title><style>' + css + '</style></head><body><div id="controlPanel">' + panel.innerHTML + '</div></body></html>');
+  doc.close();
+  panelWindow.setTag = function(name, value) { setTag(name, value); };
+  panelWindow.toggleTag = function(name) { toggleTag(name); };
+  panelWindow.cycleHOA = function() { cycleHOA(); };
+  panelWindow.estop = function() { estop(); };
+  panelWindow.esdReset = function() { esdReset(); };
+  panelWindow.setTimerPreset = function(ms) { setTimerPreset(ms); updatePanel(); };
+  updateHOA();
+  updatePanel();
 }
 
 function openCheat() {
