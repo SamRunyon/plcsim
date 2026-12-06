@@ -69,6 +69,26 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 .contact-false { color: #666; }
 .coil-on { color: #4caf50; font-weight: bold; }
 .coil-off { color: #888; }
+.io-hint { font-size: 9px; text-align: center; color: #333; margin-bottom: 4px; }
+.editor-tabs, .view-tabs { margin: 8px 0 6px; }
+.g-ladder { background: #0a0c10; }
+.g-rung { display: flex; align-items: center; min-height: 62px; margin: 6px 0; }
+.g-rail { width: 4px; align-self: stretch; background: #8ec8ff; border-radius: 2px; }
+.g-wire { width: 16px; height: 3px; background: #8ec8ff; flex: 0 0 16px; }
+.g-wire.grow { flex: 1 1 18px; width: auto; }
+.g-x, .g-coil, .g-box { border: 2px solid #6a6a6a; color: #8a8a8a; background: #161616; padding: 4px 8px; min-width: 72px; text-align: center; font-size: 12px; line-height: 1.25; }
+.g-x .sym { display: block; font-size: 16px; letter-spacing: 1px; }
+.g-x.pass { border-color: #2ecc71; color: #b7f5c8; background: #14301c; }
+.g-coil { border-radius: 999px; min-width: 88px; }
+.g-coil.on { border-color: #2ecc71; color: #b7f5c8; background: #14301c; box-shadow: 0 0 8px #2ecc71; }
+.g-box { border-color: #3d6fbf; color: #d5e6ff; background: #101826; min-width: 96px; }
+.g-box.on { border-color: #2ecc71; color: #b7f5c8; background: #14301c; }
+.fb-row, .sfc-col { display: flex; align-items: center; gap: 0; margin: 8px 0; flex-wrap: wrap; }
+.sfc-col { flex-direction: column; align-items: flex-start; }
+.sfc-step { border: 2px solid #888; min-width: 140px; padding: 8px 12px; margin: 0; background: #161616; color: #aaa; }
+.sfc-step.on { border-color: #2ecc71; color: #b7f5c8; background: #14301c; }
+.sfc-trans { border-left: 3px solid #8ec8ff; margin-left: 18px; padding: 6px 10px; color: #9cf; font-size: 12px; }
+.g-empty { color: #888; padding: 8px; }
 .btn { padding: 6px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
 .btn-start { background: #4caf50; }
 .btn-neutral { background: #555; }
@@ -154,15 +174,19 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
       </div>
       <div class="analog-section">
-        <h3>ANALOG INPUTS</h3>
+        <h3>ANALOG INPUTS (panel or program)</h3>
         <div class="analog-row">
           <div class="analog-knob"><span class="tag-label">AI_1</span> (manual)<br><input type="range" id="ai1slider" min="0" max="100" value="50" oninput="setTag('AI_1', parseInt(this.value))"><span id="ai1val">50</span></div>
           <div class="analog-knob"><span class="tag-label">AI_2</span> (manual)<br><input type="range" id="ai2slider" min="0" max="100" value="25" oninput="setTag('AI_2', parseInt(this.value))"><span id="ai2val">25</span></div>
           <div class="analog-knob"><span class="tag-label">AI_3</span> (manual)<br><input type="range" id="ai3slider" min="0" max="100" value="75" oninput="setTag('AI_3', parseInt(this.value))"><span id="ai3val">75</span></div>
         </div>
         <div class="running-analog">
-          <span class="tag-label">AI_Run</span> (continuous 0-100)<br>
+          <span class="tag-label">AI_Run</span> (panel ramp 0-100)<br>
           <strong id="aiRunVal">0</strong>
+        </div>
+        <div class="running-analog" id="taskBox">
+          <span class="tag-label">Task</span><br>
+          <span id="taskStatus">Continuous: MainTask</span>
         </div>
         <div class="running-analog" style="background:#fff3e0; margin-top:6px;">
           <span class="tag-label">TON_1</span><br>
@@ -173,8 +197,8 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         <div class="instr-status" id="instrStatus">No timers or counters yet</div>
       </div>
       <div class="io-grid">
-        <div class="io-section"><h3>DIGITAL INPUTS (DI_1 … DI_8)</h3><div class="switch-row" id="diRow"></div></div>
-        <div class="io-section"><h3>DIGITAL OUTPUTS (DO_1 … DO_8)</h3><div class="switch-row" id="doRow"></div></div>
+        <div class="io-section"><h3>DIGITAL INPUTS DI_1–DI_8</h3><div class="io-hint">Switches or the program. Not tied to outputs.</div><div class="switch-row" id="diRow"></div></div>
+        <div class="io-section"><h3>DIGITAL OUTPUTS DO_1–DO_8</h3><div class="io-hint">Program only. A rung or ST line must write the tag.</div><div class="switch-row" id="doRow"></div></div>
       </div>
     </div>
     <div class="status">Scans: <span class="scan" id="scans">0</span></div>
@@ -182,7 +206,11 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
   </div>
 
   <div class="card">
-    <h2>Edit Ladder Logic (text rungs)</h2>
+    <h2>Edit Logic</h2>
+    <div class="editor-tabs">
+      <button class="btn btn-info" id="tabLad" type="button" onclick="showEditor('lad')">ASCII Ladder</button>
+      <button class="btn btn-neutral" id="tabSt" type="button" onclick="showEditor('st')">Structured Text</button>
+    </div>
     <textarea id="ladderEditor">
 // Pure ladder only
 // Motor: AUTO + AI_Run >= 70, off at <= 30
@@ -243,14 +271,32 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 | Fault                              DO_6
 |----] [----------------------------( )-----|
     </textarea>
+    <textarea id="stEditor" style="display:none">
+// Structured text. Click Run Structured Text. ASCII ladder stays until Update PLC.
+IF Start_PB AND Stop_PB THEN
+  Motor_Run := TRUE;
+END_IF;
+IF NOT Stop_PB THEN
+  Motor_Run := FALSE;
+END_IF;
+Warning := AI_1 > 80;
+TON_1(Start_PB, 1000);
+IF TON_1.DN THEN
+  Fault := TRUE;
+END_IF;
+    </textarea>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
     <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
+    <button class="btn btn-start" onclick="runStructuredText()">Run Structured Text</button>
     <button class="btn btn-info" onclick="openWizard()">Ladder Wizard</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
     <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
     <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
     <button class="btn btn-neutral" onclick="loadLadder()">Load</button>
     <button class="btn btn-neutral" onclick="deleteLadder()">Delete</button>
+    <button class="btn btn-neutral" onclick="exportProgram()">Export</button>
+    <button class="btn btn-neutral" onclick="document.getElementById('importFile').click()">Import</button>
+    <input id="importFile" type="file" accept=".xml,.csv,.txt" style="display:none" onchange="importProgramFile(this)">
     <select id="savedList" style="margin-left:6px; padding:4px; background:#333; color:#fff; border:1px solid #555; border-radius:4px;" onchange="loadSelected()"></select>
     <div id="error"></div>
 
@@ -259,11 +305,19 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 
     <h2 style="margin-top:12px;">Live Ladder View</h2>
     <div class="ladder" id="ladderDisplay"></div>
+    <div class="view-tabs">
+      <button class="btn btn-info" id="tabGraph" type="button" onclick="showView('graph')">Graphical Ladder</button>
+      <button class="btn btn-neutral" id="tabFb" type="button" onclick="showView('fb')">Function Block</button>
+      <button class="btn btn-neutral" id="tabSfc" type="button" onclick="showView('sfc')">SFC</button>
+    </div>
+    <div id="pane_graph"><div class="ladder g-ladder" id="graphLadder"></div></div>
+    <div id="pane_fb" style="display:none"><div class="ladder g-ladder" id="fbView"></div></div>
+    <div id="pane_sfc" style="display:none"><div class="ladder g-ladder" id="sfcView"></div></div>
   </div>
 </div>
 
 <h1>PLC Sim</h1>
-<div class="subtitle">v0.43 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
+<div class="subtitle">v0.44 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div id="cheatModal" class="modal">
   <div class="modal-content">
@@ -281,9 +335,11 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
       <tr><td>(L)</td><td>Latch (OTL)</td><td>Sets the bit when the rung is true</td></tr>
       <tr><td>(U)</td><td>Unlatch (OTU)</td><td>Clears the bit when the rung is true</td></tr>
       <tr><td>(ONS)</td><td>One shot</td><td>Output is true for one scan on a rising edge</td></tr>
-      <tr><td>(TON)</td><td>Timer On Delay</td><td>.EN .TT .DN .ACC .PRE. Several rungs can share one timer</td></tr>
-      <tr><td>(TOF)</td><td>Timer Off Delay</td><td>Output stays on, then drops after the preset</td></tr>
-      <tr><td>(RTO)</td><td>Retentive timer</td><td>Holds .ACC until (RES)</td></tr>
+      <tr><td>(TON)</td><td>Timer On Delay</td><td>.TT while timing. .DN stays on after the preset while the rung stays true, and it drives a coil. Rung false clears .ACC and .DN</td></tr>
+      <tr><td>(TOF)</td><td>Timer Off Delay</td><td>.DN stays on while the rung is true and during the off delay, then stays off</td></tr>
+      <tr><td>(RTO)</td><td>Retentive timer</td><td>.DN stays on after the preset until (RES), even if the rung goes false</td></tr>
+      <tr><td>(SQO)</td><td>Sequencer</td><td>Define SQO name, STEP outputs, END_SQO. A rising rung moves one step and loops</td></tr>
+      <tr><td>(AOI)</td><td>Add-On Instruction</td><td>One AOI with IN, OUT, and ladder or ST. Call it with tag arguments</td></tr>
       <tr><td>(CTU)</td><td>Count up</td><td>Adds 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
       <tr><td>(CTD)</td><td>Count down</td><td>Subtracts 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
       <tr><td>(RES)</td><td>Reset</td><td>Clears a timer or counter</td></tr>
@@ -300,7 +356,13 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
-    <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. Tags you use are created for you.</div>
+    <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. One user type:<br><code>UDT Motor<br>BOOL Run<br>INT Speed<br>END_UDT<br>Motor Pump1</code><br>Use <code>Pump1.Run</code> and <code>Buf[0]</code> on a rung. Tags you use are created for you.</div>
+    <div class="tip"><strong>Sequencer (SQO)</strong><br><code>SQO Light<br>STEP Red_Lamp<br>STEP Green_Lamp<br>STEP Yellow_Lamp<br>END_SQO<br>| 1000 TON_1<br>|----(TON)-----|<br>| TON_1.DN Light<br>|----] [----(SQO)-----|</code><br>Position starts at the first step. Each timer done or other rising rung advances one step and loops. .DN of the timer is reset so the next step can time.</div>
+    <div class="tip"><strong>Structured text</strong><br>Open the Structured Text tab, write IF / assignments / compares / <code>TON_1(Start_PB, 1000);</code>, then click Run Structured Text. The ASCII ladder stays in its editor. Equivalent Structured Text under the ladder is a view of the ladder. It does not replace the editor.</div>
+    <div class="tip"><strong>Tasks</strong><br><code>TASK CONTINUOUS MainTask</code> runs every scan. <code>TASK PERIODIC SlowTask 1000</code> runs on that millisecond interval. The panel shows which one ran.</div>
+    <div class="tip"><strong>Add-On Instruction</strong><br><code>AOI MotorSeal<br>IN Start<br>IN Stop<br>OUT Run<br>| Start Stop Run<br>|----] [---] [---( )-----|<br>| Run<br>END_AOI<br>| Start_PB Stop_PB Motor_Run MotorSeal<br>|----] [------] [------(AOI)-----|</code><br>The arguments are tag names, in IN then OUT order. Internal ladder or ST is allowed. One AOI definition.</div>
+    <div class="tip"><strong>I/O</strong><br>DI_1 through DI_8 follow the switches or a rung. DO_1 through DO_8 change only when ladder or ST writes them. AI_1, AI_2, and AI_3 follow the sliders or a rung. AI_Run is the panel ramp. Nothing maps a coil to an output unless you write that DO tag.</div>
+    <div class="tip"><strong>Import and export</strong><br>Export writes <code>plcsim-program.xml</code>. This is not a Studio 5000 .ACD file. Import accepts that XML, or a CSV record list. See the bottom of this page and the README. Full .ACD projects, online edits, and a full graphical editor are outside this trainer.</div>
     <div class="tip"><strong>Sequence (one timer)</strong><br>Step bits latch, and only one Step_ bit is on. The STEP BITS lamps and the coil lamps use these tag names. TON_1.DN advances one step and the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Step_Red                            TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Green                          TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Yellow                         TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Red    TON_1.DN                Step_Green<br>|----] [----] [-----------------------( )-----|<br>| Step_Green  TON_1.DN                Step_Yellow<br>|----] [----] [-----------------------( )-----|<br>| Step_Yellow TON_1.DN                Step_Red<br>|----] [----] [-----------------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
     <div class="tip"><strong>Math</strong><br><code>| AI_1 AI_2 Total<br>|----] [----] [----(ADD)-----|</code><br><code>| 25 Speed<br>|----] [--------(MOV)-----|</code></div>
   </div>
@@ -325,6 +387,22 @@ let currentLadderText = '';
 let ladderCoils = [];
 let ladderSteps = [];
 let ladderWrites = [];
+let tagScope = null;
+let udtDefs = {};
+let sqoDefs = {};
+let aoiCompiled = {};
+let aoiState = {};
+let sqoView = [];
+let periodicFn = null;
+let periodicST = '';
+let taskPeriod = 1000;
+let periodicAcc = 0;
+let taskNow = 'Continuous';
+let continuousName = 'MainTask';
+let periodicName = '';
+let runMode = 'LAD';
+let parsedQuiet = null;
+function mem() { return tagScope || tags; }
 
 function initTags() {
   tags.Start_PB = false;
@@ -383,7 +461,7 @@ function buildIO() {
       di.innerHTML += `<div class="mini-switch">DI_${i}<div class="mini-led" id="di_led_${i}"></div><input type="checkbox" id="di_chk_${i}" onchange="setTag('DI_${i}', this.checked)"></div>`;
     }
     for (let i = 1; i <= DO_COUNT; i++) {
-      doo.innerHTML += `<div class="mini-switch">DO_${i}<div class="mini-led" id="do_led_${i}"></div></div>`;
+      doo.innerHTML += `<div class="mini-switch">DO_${i}<div class="mini-led" id="do_led_${i}"></div><div class="bit-caption" id="do_cap_${i}">OFF</div></div>`;
     }
   });
 }
@@ -423,8 +501,9 @@ function updateHOA() {
 
 function _beginScan() {
   _seqLock = false;
-  Object.keys(tags).forEach((key) => {
-    const obj = tags[key];
+  const root = mem();
+  Object.keys(root).forEach((key) => {
+    const obj = root[key];
     if (obj && typeof obj === 'object' && 'ACC' in obj && 'PRE' in obj && 'EN' in obj) {
       obj._dn = !!obj.DN;
       obj._ran = false;
@@ -433,8 +512,9 @@ function _beginScan() {
 }
 
 function _ensure(names) {
+  const root = mem();
   names.forEach((name) => {
-    if (tags[name] === undefined) tags[name] = false;
+    if (root[name] === undefined) root[name] = false;
   });
 }
 
@@ -459,26 +539,56 @@ function _cast(name, value) {
 
 function _store(name, value) {
   value = _cast(name, value);
+  const root = mem();
   const arr = /^([A-Za-z_]\w*)\[(\d+)\]$/.exec(name);
   if (arr) {
-    if (!Array.isArray(tags[arr[1]])) tags[arr[1]] = [];
-    tags[arr[1]][Number(arr[2])] = value;
+    if (!Array.isArray(root[arr[1]])) root[arr[1]] = [];
+    root[arr[1]][Number(arr[2])] = value;
     return;
   }
-  const mem = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/.exec(name);
-  if (mem) {
-    if (!tags[mem[1]] || typeof tags[mem[1]] !== 'object') tags[mem[1]] = {};
-    tags[mem[1]][mem[2]] = value;
+  const member = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/.exec(name);
+  if (member) {
+    if (!root[member[1]] || typeof root[member[1]] !== 'object') root[member[1]] = {};
+    root[member[1]][member[2]] = value;
     return;
   }
-  tags[name] = value;
+  root[name] = value;
 }
 
 function _decl(type, name, len) {
   tagTypes[name] = type;
-  if (tags[name] !== undefined) return;
-  if (len) tags[name] = Array.from({ length: len }, () => (type === 'BOOL' ? false : 0));
-  else tags[name] = type === 'BOOL' ? false : 0;
+  const root = mem();
+  if (root[name] !== undefined) return;
+  if (len) root[name] = Array.from({ length: len }, () => (type === 'BOOL' ? false : 0));
+  else root[name] = type === 'BOOL' ? false : 0;
+}
+
+function _udt(typeName, inst) {
+  const def = udtDefs[typeName];
+  if (!def) return;
+  const root = mem();
+  const cur = root[inst];
+  if (!cur || typeof cur !== 'object' || cur._udt !== typeName) {
+    const obj = { _udt: typeName };
+    def.members.forEach((m) => {
+      obj[m.name] = m.type === 'BOOL' ? false : 0;
+      tagTypes[inst + '.' + m.name] = m.type;
+    });
+    root[inst] = obj;
+  }
+  tagTypes[inst] = 'UDT';
+}
+
+function _readTag(name) {
+  const root = mem();
+  const member = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/.exec(name);
+  if (member) {
+    const obj = root[member[1]];
+    return obj ? obj[member[2]] : false;
+  }
+  const arr = /^([A-Za-z_]\w*)\[(\d+)\]$/.exec(name);
+  if (arr) return Array.isArray(root[arr[1]]) ? root[arr[1]][Number(arr[2])] : 0;
+  return root[name];
 }
 
 function _writeBool(name, on) {
@@ -488,19 +598,24 @@ function _writeBool(name, on) {
 }
 
 function _ote(name, enable) { _writeBool(name, enable); }
-function _seal(name, set, hold) { tags[name] = !!((set || tags[name]) && hold); }
+function _seal(name, set, hold) {
+  const root = mem();
+  root[name] = !!((set || root[name]) && hold);
+}
 function _hystMem(name, high, low) {
-  if (tags[name] === undefined) tags[name] = false;
-  if (high) tags[name] = true;
-  else if (low) tags[name] = false;
+  const root = mem();
+  if (root[name] === undefined) root[name] = false;
+  if (high) root[name] = true;
+  else if (low) root[name] = false;
 }
 function _otl(name, enable) { if (enable) _writeBool(name, true); }
 function _otu(name, enable) { if (enable) _writeBool(name, false); }
 
 function _ons(name, enable) {
   const key = '__ons_' + name;
-  const prev = !!tags[key];
-  tags[key] = !!enable;
+  const root = mem();
+  const prev = !!root[key];
+  root[key] = !!enable;
   _writeBool(name, !!enable && !prev);
 }
 
@@ -508,13 +623,26 @@ function _hystSet(name, enable) { if (enable) _writeBool(name, true); }
 function _hystClr(name, enable) { if (enable) _writeBool(name, false); }
 
 function _timerObj(name, kind) {
-  let t = tags[name];
+  const root = mem();
+  let t = root[name];
   if (!t || typeof t !== 'object' || !('PRE' in t)) {
     const oldPre = t && t.PRE;
-    t = tags[name] = { EN: false, TT: false, DN: false, ACC: 0, PRE: oldPre || 10000, _dn: false, _ran: false, _kind: kind, _lastEnable: false };
+    t = root[name] = { EN: false, TT: false, DN: false, ACC: 0, PRE: oldPre || 10000, _dn: false, _ran: false, _kind: kind, _lastEnable: false };
   }
   t._kind = kind;
   return t;
+}
+
+function _timeUp(t) {
+  if (t.ACC < t.PRE) {
+    t.ACC += SCAN_MS;
+    if (t.ACC >= t.PRE) { t.ACC = t.PRE; t.TT = false; t.DN = true; }
+    else { t.TT = true; t.DN = false; }
+  } else {
+    t.ACC = t.PRE;
+    t.TT = false;
+    t.DN = true;
+  }
 }
 
 function _ton(name, enable, preset) {
@@ -522,10 +650,9 @@ function _ton(name, enable, preset) {
   if (preset != null) t.PRE = Number(preset);
   t._ran = true;
   t._lastEnable = !!enable;
-  if (enable || t.EN) {
+  if (enable) {
     t.EN = true;
-    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = false; }
-    else { t.TT = false; t.DN = true; t.EN = false; t.ACC = 0; }
+    _timeUp(t);
   } else {
     t.EN = false; t.TT = false; t.DN = false; t.ACC = 0;
   }
@@ -541,10 +668,15 @@ function _tof(name, enable, preset) {
     t.EN = true; t.TT = false; t.DN = true; t.ACC = 0;
   } else if (t.DN || t.TT) {
     t.EN = false;
-    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = true; }
-    else { t.TT = false; t.DN = false; t.ACC = 0; }
+    if (t.ACC < t.PRE) {
+      t.ACC += SCAN_MS;
+      if (t.ACC >= t.PRE) { t.ACC = t.PRE; t.TT = false; t.DN = false; }
+      else { t.TT = true; t.DN = true; }
+    } else {
+      t.ACC = t.PRE; t.TT = false; t.DN = false;
+    }
   } else {
-    t.EN = false; t.TT = false; t.DN = false; t.ACC = 0;
+    t.EN = false; t.TT = false; t.DN = false;
   }
   t._dn = !!t.DN;
 }
@@ -556,8 +688,7 @@ function _rto(name, enable, preset) {
   t._lastEnable = !!enable;
   if (enable) {
     t.EN = true;
-    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = false; }
-    else { t.ACC = t.PRE; t.TT = false; t.DN = true; }
+    _timeUp(t);
   } else {
     t.EN = false;
     t.TT = false;
@@ -566,9 +697,10 @@ function _rto(name, enable, preset) {
 }
 
 function _ctr(name) {
-  let c = tags[name];
+  const root = mem();
+  let c = root[name];
   if (!c || typeof c !== 'object' || !('CU' in c)) {
-    c = tags[name] = { CU: false, CD: false, DN: false, ACC: 0, PRE: 10, _prevCU: false, _prevCD: false, _kind: 'CTU' };
+    c = root[name] = { CU: false, CD: false, DN: false, ACC: 0, PRE: 10, _prevCU: false, _prevCD: false, _kind: 'CTU' };
   }
   return c;
 }
@@ -597,7 +729,7 @@ function _ctd(name, enable, preset) {
 
 function _res(name, enable) {
   if (!enable) return;
-  const obj = tags[name];
+  const obj = mem()[name];
   if (!obj || typeof obj !== 'object') return;
   obj.ACC = 0;
   obj.DN = false;
@@ -612,14 +744,15 @@ function _res(name, enable) {
 
 function _step(name, enable, doneTimers) {
   if (_seqLock || !enable) return;
-  if (tags[name]) return;
-  Object.keys(tags).forEach((key) => {
-    if (key.startsWith('Step_')) tags[key] = false;
+  const root = mem();
+  if (root[name]) return;
+  Object.keys(root).forEach((key) => {
+    if (key.startsWith('Step_')) root[key] = false;
   });
-  tags[name] = true;
+  root[name] = true;
   _seqLock = true;
   (doneTimers || []).forEach((timerName) => {
-    const t = tags[timerName];
+    const t = root[timerName];
     if (!t || typeof t !== 'object') return;
     const again = t._ran && t._lastEnable;
     t.DN = false;
@@ -648,6 +781,56 @@ function _mul(dest, a, b, enable) { if (enable) _store(dest, _num(a) * _num(b));
 function _div(dest, a, b, enable) { if (enable) _store(dest, _num(b) === 0 ? 0 : _num(a) / _num(b)); }
 function _mov(dest, src, enable) { if (enable) _store(dest, src); }
 
+function _sqo(name, enable, steps, doneTimers) {
+  const root = mem();
+  let seq = root[name];
+  if (!seq || !seq._sqo) {
+    seq = root[name] = { _sqo: true, POS: 0, EN: false, DN: false, LEN: steps.length, _prev: false };
+  }
+  seq.LEN = steps.length;
+  seq.EN = !!enable;
+  const rise = !!enable && !seq._prev;
+  seq._prev = !!enable;
+  if (rise && steps.length) {
+    seq.POS = (seq.POS + 1) % steps.length;
+    (doneTimers || []).forEach((timerName) => {
+      const t = root[timerName];
+      if (!t || typeof t !== 'object' || !('PRE' in t)) return;
+      t.DN = false;
+      t._dn = false;
+      t.ACC = 0;
+      t.TT = false;
+      t.EN = false;
+    });
+  }
+  steps.forEach((out, index) => _writeBool(out, index === seq.POS));
+  seq.DN = steps.length > 0 && seq.POS === steps.length - 1;
+}
+
+function _aoi(name, argNames) {
+  const def = aoiCompiled[name];
+  if (!def) return;
+  let box = aoiState[name];
+  if (!box) box = aoiState[name] = {};
+  const ins = def.params.filter((p) => p.dir === 'IN');
+  const outs = def.params.filter((p) => p.dir === 'OUT');
+  ins.forEach((p, index) => { box[p.name] = _readTag(argNames[index]); });
+  outs.forEach((p, index) => {
+    if (box[p.name] === undefined) box[p.name] = _readTag(argNames[ins.length + index]);
+  });
+  const prevScope = tagScope;
+  const prevLock = _seqLock;
+  tagScope = box;
+  try {
+    const runner = function () { with (box) { eval(def.logic); } };
+    runner();
+  } finally {
+    tagScope = prevScope;
+    _seqLock = prevLock;
+  }
+  outs.forEach((p, index) => _writeBool(argNames[ins.length + index], box[p.name]));
+}
+
 function setLamp(name, on) {
   panelRoots().forEach((root) => {
     const el = $id(root, 'light_' + name);
@@ -669,7 +852,7 @@ function stepColor(name) {
   return 'blue';
 }
 function coilColor(name) {
-  if (/Fault|Stop|EStop/i.test(name)) return 'red';
+  if (/Fault|Stop|EStop|Red/i.test(name)) return 'red';
   if (/Warn|Yellow/i.test(name)) return 'yellow';
   if (/Edge/i.test(name)) return 'blue';
   return 'green';
@@ -888,7 +1071,8 @@ function basesIn(text) {
   return found;
 }
 
-function parseLadder(text) {
+function parseLadder(text, opt) {
+  const quiet = !!(opt && opt.quiet);
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'));
   const rungs = [];
   const decls = [];
@@ -918,6 +1102,11 @@ function parseLadder(text) {
     const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?$/i.exec(line);
     if (decl) {
       decls.push({ type: decl[1].toUpperCase(), name: decl[2], len: decl[3] ? Number(decl[3]) : 0 });
+      return;
+    }
+    const inst = /^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/.exec(line);
+    if (inst && udtDefs[inst[1]]) {
+      decls.push({ type: 'UDT', udt: inst[1], name: inst[2], len: 0 });
       return;
     }
     if (isArtLine(line)) {
@@ -978,8 +1167,13 @@ function parseLadder(text) {
   const coils = [];
   const steps = [];
   decls.forEach((d) => {
-    logic.push('_decl(' + jsName(d.type) + ', ' + jsName(d.name) + ', ' + d.len + ');');
-    st.push(d.type + ' ' + d.name + (d.len ? '[' + d.len + ']' : '') + ';');
+    if (d.type === 'UDT') {
+      logic.push('_udt(' + jsName(d.udt) + ', ' + jsName(d.name) + ');');
+      st.push(d.udt + ' ' + d.name + ';');
+    } else {
+      logic.push('_decl(' + jsName(d.type) + ', ' + jsName(d.name) + ', ' + d.len + ');');
+      st.push(d.type + ' ' + d.name + (d.len ? '[' + d.len + ']' : '') + ';');
+    }
     names.push(d.name);
   });
 
@@ -1061,6 +1255,26 @@ function parseLadder(text) {
       st.push(name + ' ' + kind + ' enable ' + enable + ';');
       return;
     }
+    if (kind === 'SQO' || kind === 'AOI') {
+      const name = rung.contacts[rung.contacts.length - 1].text;
+      const head = rung.contacts.slice(0, -1);
+      const expr = inputExpr(head, rung.branches);
+      if (kind === 'SQO') {
+        const steps = (sqoDefs[name] && sqoDefs[name].steps) || [];
+        const dones = [];
+        const re = /([A-Za-z_]\w*)\.DN/g;
+        let found;
+        while ((found = re.exec(expr))) dones.push(found[1]);
+        logic.push('_sqo(' + jsName(name) + ', ' + expr + ', ' + JSON.stringify(steps) + ', ' + JSON.stringify([...new Set(dones)]) + ');');
+        st.push(name + ' SQO enable ' + expr + ';');
+        steps.forEach((step) => coils.push(step));
+      } else {
+        const args = head.map((c) => c.text);
+        logic.push('_aoi(' + jsName(name) + ', ' + JSON.stringify(args) + ');');
+        st.push(name + '(' + args.join(', ') + ');');
+      }
+      return;
+    }
     const out = rung.contacts[rung.contacts.length - 1];
     const head = rung.contacts.slice(0, -1);
     if (out && /^[A-Za-z_]\w*$/.test(out.text) && ['OTE', 'OTL', 'OTU', 'ONS'].includes(kind)) {
@@ -1122,7 +1336,7 @@ function parseLadder(text) {
     if (pendingOte[name].defer) flushCoil(name);
   });
 
-  if (rungs.length === 0 && decls.length === 0) {
+  if (!quiet && rungs.length === 0 && decls.length === 0) {
     logic.push('_ensure(["Start_PB","Stop_PB","Enable_SW","EStop_Latched","Auto_Mode","Motor_Run","Run_Lamp","Fault"]);');
     logic.push('_ote("Motor_Run", (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched && Auto_Mode);');
     logic.push('_ote("Run_Lamp", Motor_Run);');
@@ -1131,6 +1345,10 @@ function parseLadder(text) {
     coils.push('Motor_Run', 'Run_Lamp', 'Fault');
   }
 
+  if (quiet) {
+    parsedQuiet = { coils: [...new Set(coils)], steps: [...new Set(steps)], st: st.join('\n') };
+    return logic.join('\n');
+  }
   ladderSteps = [...new Set(steps)];
   ladderWrites = [...new Set(coils)];
   const coilOrder = ['Fault', 'Motor_Run', 'Warning', 'Run_Lamp', 'Motor_Stop', 'Rise_Edge'];
@@ -1257,8 +1475,14 @@ function updatePanel() {
     roots.forEach((root) => {
       const el = $id(root, 'do_led_' + i);
       if (el) el.classList.toggle('on', !!tags['DO_' + i]);
+      const cap = $id(root, 'do_cap_' + i);
+      if (cap) {
+        cap.textContent = tags['DO_' + i] ? 'ON' : 'OFF';
+        cap.classList.toggle('on', !!tags['DO_' + i]);
+      }
     });
   }
+  text('taskStatus', taskText());
 }
 
 function setTag(name, value) { tags[name] = value; scan(); }
@@ -1284,14 +1508,445 @@ function esdReset() {
   }
 }
 
+function taskText() {
+  const cont = 'Continuous: ' + (continuousName || 'MainTask') + (runMode === 'ST' ? ' (structured text)' : '');
+  if (!periodicFn) return cont + ' is running';
+  if (taskNow === 'Periodic') return cont + ' is running. Periodic: ' + periodicName + ' ran this scan (' + taskPeriod + ' ms)';
+  return cont + ' is running. Periodic: ' + periodicName + ' every ' + taskPeriod + ' ms';
+}
+
+function prepareProgram(text) {
+  const main = [];
+  const periodic = [];
+  let dest = main;
+  let mode = '';
+  let udt = null;
+  let sqo = null;
+  let aoi = null;
+  const udts = [];
+  const sqos = [];
+  const aois = [];
+  let periodicMs = 1000;
+  let pName = '';
+  let cName = 'MainTask';
+  String(text || '').split('\n').forEach((raw) => {
+    const line = raw.trim();
+    if (mode === 'sqo' && line.startsWith('|')) mode = '';
+    if (mode === 'udt' && (line.startsWith('|') || /^TASK\b/i.test(line))) mode = '';
+    if (/^TASK\s+CONTINUOUS\b/i.test(line)) {
+      cName = line.split(/\s+/)[2] || 'MainTask';
+      dest = main;
+      mode = '';
+      return;
+    }
+    if (/^TASK\s+PERIODIC\b/i.test(line)) {
+      const parts = line.split(/\s+/);
+      pName = parts[2] || 'Periodic';
+      periodicMs = Number(parts[3]) || 1000;
+      dest = periodic;
+      mode = '';
+      return;
+    }
+    if (/^UDT\s+/i.test(line)) {
+      udt = { name: line.split(/\s+/)[1], members: [] };
+      udts.push(udt);
+      mode = 'udt';
+      return;
+    }
+    if (/^END_UDT$/i.test(line)) { mode = ''; udt = null; return; }
+    if (mode === 'udt') {
+      const member = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)$/i.exec(line);
+      if (member && udt) udt.members.push({ type: member[1].toUpperCase(), name: member[2] });
+      return;
+    }
+    if (/^SQO\s+/i.test(line)) {
+      sqo = { name: line.split(/\s+/)[1], steps: [] };
+      sqos.push(sqo);
+      mode = 'sqo';
+      return;
+    }
+    if (/^END_SQO$/i.test(line)) { mode = ''; sqo = null; return; }
+    if (mode === 'sqo') {
+      const step = /^STEP\s+([A-Za-z_]\w*)$/i.exec(line);
+      if (step && sqo) sqo.steps.push(step[1]);
+      return;
+    }
+    if (/^AOI\s+/i.test(line)) {
+      aoi = { name: line.split(/\s+/)[1], params: [], lines: [] };
+      aois.push(aoi);
+      mode = 'aoi';
+      return;
+    }
+    if (/^END_AOI$/i.test(line)) { mode = ''; aoi = null; return; }
+    if (mode === 'aoi') {
+      const param = /^(IN|OUT)\s+([A-Za-z_]\w*)$/i.exec(line);
+      if (param && aoi) aoi.params.push({ dir: param[1].toUpperCase(), name: param[2] });
+      else if (aoi) aoi.lines.push(raw);
+      return;
+    }
+    dest.push(raw);
+  });
+  return {
+    main: main.join('\n'),
+    periodic: periodic.join('\n'),
+    periodicMs: periodicMs,
+    periodicName: pName,
+    continuousName: cName,
+    udts: udts,
+    sqos: sqos,
+    aois: aois
+  };
+}
+
+function compileAois(list) {
+  aoiCompiled = {};
+  (list || []).forEach((aoi) => {
+    const body = aoi.lines.join('\n');
+    const useST = /:=|\bEND_IF\b/i.test(body);
+    const savedWrites = ladderWrites.slice();
+    const savedSteps = ladderSteps.slice();
+    const savedCoils = ladderCoils.slice();
+    const savedST = lastST;
+    const logic = useST ? compileST(body) : parseLadder(body, { quiet: true });
+    ladderWrites = savedWrites;
+    ladderSteps = savedSteps;
+    ladderCoils = savedCoils;
+    lastST = savedST;
+    aoiCompiled[aoi.name] = { params: aoi.params, logic: logic };
+  });
+}
+
+function stExpr(expr) {
+  let s = String(expr || '').trim();
+  s = s.replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||').replace(/\bNOT\b/gi, '!');
+  s = s.replace(/\bTRUE\b/gi, 'true').replace(/\bFALSE\b/gi, 'false');
+  s = s.replace(/<>/g, '!=');
+  s = s.replace(/(<=|>=|!=|==)|=/g, (m) => (m === '=' ? '==' : m));
+  s = s.replace(/([A-Za-z_]\w*)\.DN\b/g, '($1.DN||$1._dn)');
+  return s || 'false';
+}
+
+function keywordAt(s, i) {
+  if (i > 0 && /[A-Za-z0-9_]/.test(s.charAt(i - 1))) return '';
+  const m = /^(IF|THEN|ELSE|END_IF)\b/i.exec(s.slice(i));
+  return m ? m[1].toUpperCase() : '';
+}
+
+function findKeyword(s, from, word) {
+  for (let i = from; i < s.length; i++) {
+    if (keywordAt(s, i) === word) return i;
+  }
+  throw new Error('Structured text is missing ' + word + '.');
+}
+
+function takeIf(s, start) {
+  const thenAt = findKeyword(s, start + 2, 'THEN');
+  const cond = s.slice(start + 2, thenAt).trim();
+  let i = thenAt + 4;
+  let depth = 1;
+  let elseAt = -1;
+  while (i < s.length && depth > 0) {
+    const kw = keywordAt(s, i);
+    if (kw === 'IF') { depth++; i += 2; continue; }
+    if (kw === 'END_IF') {
+      depth--;
+      if (depth === 0) {
+        const thenPart = elseAt < 0 ? s.slice(thenAt + 4, i) : s.slice(thenAt + 4, elseAt);
+        const elsePart = elseAt < 0 ? '' : s.slice(elseAt + 4, i);
+        return { cond: cond, thenPart: thenPart, elsePart: elsePart, next: i + 6 };
+      }
+      i += 6;
+      continue;
+    }
+    if (kw === 'ELSE' && depth === 1 && elseAt < 0) { elseAt = i; i += 4; continue; }
+    i++;
+  }
+  throw new Error('Structured text is missing END_IF.');
+}
+
+function splitStArgs(text) {
+  const args = [];
+  let cur = '';
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { args.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim()) args.push(cur.trim());
+  return args;
+}
+
+function compileStStmt(stmt) {
+  const call = /^([A-Za-z_]\w*)\s*\((.*)\)\s*$/.exec(stmt);
+  if (call) {
+    const name = call[1];
+    const args = splitStArgs(call[2]);
+    const upper = name.toUpperCase();
+    if ((upper === 'TON' || upper === 'TOF' || upper === 'RTO') && args.length >= 2) {
+      const fn = upper === 'TON' ? '_ton' : (upper === 'TOF' ? '_tof' : '_rto');
+      return fn + '(' + jsName(args[0]) + ', ' + stExpr(args[1]) + ', ' + (args[2] ? stExpr(args[2]) : 'null') + ');';
+    }
+    if (/^(TON|TOF|RTO)(_\d+)?$/i.test(name) && args.length >= 1) {
+      const fn = upper.startsWith('TOF') ? '_tof' : (upper.startsWith('RTO') ? '_rto' : '_ton');
+      return fn + '(' + jsName(name) + ', ' + stExpr(args[0]) + ', ' + (args[1] ? stExpr(args[1]) : 'null') + ');';
+    }
+    if (upper === 'RES' && args.length) return '_res(' + jsName(args[0]) + ', true);';
+    if ((upper === 'CTU' || upper === 'CTD') && args.length >= 2) {
+      const fn = upper === 'CTU' ? '_ctu' : '_ctd';
+      return fn + '(' + jsName(args[0]) + ', ' + stExpr(args[1]) + ', ' + (args[2] ? stExpr(args[2]) : 'null') + ');';
+    }
+  }
+  const asg = /^([A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[\d+\])?)\s*:=\s*(.+)$/.exec(stmt);
+  if (asg) return '_store(' + jsName(asg[1]) + ', (' + stExpr(asg[2]) + '));';
+  return '';
+}
+
+function compileStChunk(src) {
+  const s = String(src || '');
+  let i = 0;
+  const out = [];
+  while (i < s.length) {
+    while (i < s.length && /[\s;]/.test(s.charAt(i))) i++;
+    if (i >= s.length) break;
+    if (keywordAt(s, i) === 'IF') {
+      const parsed = takeIf(s, i);
+      out.push('if (' + stExpr(parsed.cond) + ') {');
+      out.push(compileStChunk(parsed.thenPart));
+      out.push('} else {');
+      out.push(compileStChunk(parsed.elsePart));
+      out.push('}');
+      i = parsed.next;
+      continue;
+    }
+    const semi = s.indexOf(';', i);
+    const stmt = (semi < 0 ? s.slice(i) : s.slice(i, semi)).trim();
+    i = semi < 0 ? s.length : semi + 1;
+    if (stmt) out.push(compileStStmt(stmt));
+  }
+  return out.join('\n');
+}
+
+function compileST(text) {
+  const names = [];
+  const decls = [];
+  const body = [];
+  String(text || '').replace(/\(\*[\s\S]*?\*\)/g, '').split('\n').forEach((raw) => {
+    const line = raw.replace(/\/\/.*$/, '').trim();
+    if (!line) return;
+    const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?\s*;?$/i.exec(line);
+    if (decl) {
+      decls.push('_decl(' + jsName(decl[1].toUpperCase()) + ', ' + jsName(decl[2]) + ', ' + (decl[3] ? Number(decl[3]) : 0) + ');');
+      names.push(decl[2]);
+      return;
+    }
+    const inst = /^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;?$/.exec(line);
+    if (inst && udtDefs[inst[1]]) {
+      decls.push('_udt(' + jsName(inst[1]) + ', ' + jsName(inst[2]) + ');');
+      names.push(inst[2]);
+      return;
+    }
+    body.push(line);
+  });
+  return ['_beginScan();'].concat(decls).concat(['_ensure(' + JSON.stringify(names) + ');', compileStChunk(body.join(' '))]).join('\n');
+}
+
+function runStructuredText() {
+  const editor = document.getElementById('stEditor');
+  try {
+    currentLogic = compileST(editor ? editor.value : '');
+    logicFn = function () { with (tags) { eval(currentLogic); } };
+    runMode = 'ST';
+    document.getElementById('error').textContent = 'Structured text is running.';
+    scan();
+  } catch (e) {
+    document.getElementById('error').textContent = 'Update error: ' + e.message;
+  }
+}
+
+function showEditor(which) {
+  const lad = document.getElementById('ladderEditor');
+  const st = document.getElementById('stEditor');
+  const tabLad = document.getElementById('tabLad');
+  const tabSt = document.getElementById('tabSt');
+  const showSt = which === 'st';
+  if (lad) lad.style.display = showSt ? 'none' : '';
+  if (st) st.style.display = showSt ? '' : 'none';
+  if (tabLad) tabLad.className = 'btn ' + (showSt ? 'btn-neutral' : 'btn-info');
+  if (tabSt) tabSt.className = 'btn ' + (showSt ? 'btn-info' : 'btn-neutral');
+}
+
+function showView(which) {
+  ['graph', 'fb', 'sfc'].forEach((id) => {
+    const pane = document.getElementById('pane_' + id);
+    const tab = document.getElementById(id === 'graph' ? 'tabGraph' : (id === 'fb' ? 'tabFb' : 'tabSfc'));
+    if (pane) pane.style.display = id === which ? '' : 'none';
+    if (tab) tab.className = 'btn ' + (id === which ? 'btn-info' : 'btn-neutral');
+  });
+}
+
+function evalExpr(expr) {
+  try { return !!Function('tags', 'with (tags) { return (' + expr + '); }')(tags); }
+  catch (e) { return false; }
+}
+
+function displayRungs(text) {
+  const prog = prepareProgram(text);
+  const lines = (prog.main + '\n' + prog.periodic).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'));
+  const rungs = [];
+  let pending = null;
+  function push(kind) {
+    if (!pending) return;
+    rungs.push({ tokens: pending, kind: kind });
+    pending = null;
+  }
+  lines.forEach((line) => {
+    if (/^(BOOL|INT|DINT|REAL)\b/i.test(line)) return;
+    const inst = /^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/.exec(line);
+    if (inst && udtDefs[inst[1]]) return;
+    if (isArtLine(line)) return;
+    if (line.startsWith('|') && !line.includes('(')) {
+      if (pending) push('OTE');
+      pending = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
+      return;
+    }
+    const kind = kindFromSymbol(line);
+    if (kind && pending) push(kind);
+  });
+  if (pending) push('OTE');
+  return rungs;
+}
+
+function gContact(c) {
+  const on = c.inv ? !evalExpr(c.text) : evalExpr(c.text);
+  const compare = />=|<=|==|!=|>|</.test(c.text);
+  if (compare) return '<div class="g-wire"></div><div class="g-box ' + (on ? 'on' : '') + '">' + escapeHtml(c.text) + '</div>';
+  const sym = c.inv ? ']/[' : '] [';
+  return '<div class="g-wire"></div><div class="g-x ' + (on ? 'pass' : '') + '"><span class="sym">' + sym + '</span>' + escapeHtml(c.text) + '</div>';
+}
+
+function gCoil(name, on) {
+  return '<div class="g-wire grow"></div><div class="g-coil ' + (on ? 'on' : '') + '">( )<br>' + escapeHtml(name) + '</div>';
+}
+
+function renderGraph() {
+  const box = document.getElementById('graphLadder');
+  if (!box) return;
+  const rungs = displayRungs(currentLadderText);
+  if (!rungs.length) { box.innerHTML = '<div class="g-empty">No rungs to draw.</div>'; return; }
+  box.innerHTML = rungs.map((rung) => {
+    const contacts = parseSeries(rung.tokens || []);
+    const out = contacts.length ? contacts[contacts.length - 1] : null;
+    const ins = contacts.slice(0, -1).filter((c) => !/^-?\d+(\.\d+)?$/.test(c.text));
+    const preset = (rung.tokens || []).filter((t) => /^-?\d+(\.\d+)?$/.test(t))[0] || '';
+    const boxed = ['TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'ADD', 'SUB', 'MUL', 'DIV', 'MOV', 'SQO', 'AOI'].indexOf(rung.kind) >= 0;
+    let html = '<div class="g-rung"><div class="g-rail"></div>';
+    ins.forEach((c) => { html += gContact(c); });
+    if (boxed) {
+      const inst = out ? out.text : rung.kind;
+      const state = tags[inst];
+      const hot = !!(state && (state.EN || state.DN || state.TT || state._sqo));
+      html += '<div class="g-wire grow"></div><div class="g-box ' + (hot ? 'on' : '') + '"><b>' + escapeHtml(rung.kind) + '</b><br>' + escapeHtml(inst) + (preset ? '<br>' + escapeHtml(preset) + ' ms' : '') + '</div>';
+    } else {
+      const name = out ? out.text : '';
+      html += gCoil(name, name ? evalExpr(name) : false);
+    }
+    html += '<div class="g-rail"></div></div>';
+    return html;
+  }).join('');
+}
+
+function renderFb() {
+  const box = document.getElementById('fbView');
+  if (!box) return;
+  const rungs = displayRungs(currentLadderText).filter((rung) => {
+    if (['TON', 'TOF', 'RTO', 'OTE', 'ADD', 'SUB', 'MUL', 'DIV', 'MOV'].indexOf(rung.kind) >= 0) return true;
+    return (rung.tokens || []).some((t) => />=|<=|>|</.test(t));
+  });
+  if (!rungs.length) { box.innerHTML = '<div class="g-empty">No timer, compare, or coil rungs to draw.</div>'; return; }
+  box.innerHTML = rungs.map((rung) => {
+    const contacts = parseSeries(rung.tokens || []);
+    const out = contacts.length ? contacts[contacts.length - 1] : null;
+    const ins = contacts.slice(0, -1).filter((c) => !/^-?\d+(\.\d+)?$/.test(c.text));
+    const compares = ins.filter((c) => />=|<=|==|!=|>|</.test(c.text));
+    let html = '<div class="fb-row"><div class="g-rail"></div>';
+    ins.forEach((c) => { html += gContact(c); });
+    if (compares.length) html += '<div class="g-wire"></div><div class="g-box ' + (compares.some((c) => evalExpr(c.text)) ? 'on' : '') + '">CMP</div>';
+    if (['TON', 'TOF', 'RTO'].indexOf(rung.kind) >= 0) {
+      const inst = out ? out.text : '';
+      const state = tags[inst];
+      const hot = !!(state && (state.EN || state.TT || state.DN));
+      html += '<div class="g-wire"></div><div class="g-box ' + (hot ? 'on' : '') + '">' + escapeHtml(rung.kind) + '<br>' + escapeHtml(inst) + '</div>';
+    }
+    if (['OTE', 'OTL', 'OTU', 'ONS', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'].indexOf(rung.kind) >= 0 && out) {
+      html += gCoil(out.text, evalExpr(out.text));
+    }
+    html += '<div class="g-rail"></div></div>';
+    return html;
+  }).join('');
+}
+
+function renderSfc() {
+  const box = document.getElementById('sfcView');
+  if (!box) return;
+  let html = '';
+  sqoView.forEach((seq) => {
+    const state = tags[seq.name];
+    const pos = state && state._sqo ? state.POS : 0;
+    html += '<div class="sfc-col"><div class="g-empty">SQO ' + escapeHtml(seq.name) + ' position ' + pos + '</div>';
+    seq.steps.forEach((step, index) => {
+      const on = index === pos;
+      html += '<div class="sfc-step ' + (on ? 'on' : '') + '">Step ' + (index + 1) + '  ' + escapeHtml(step) + '</div>';
+      html += '<div class="sfc-trans">' + (index === seq.steps.length - 1 ? 'transition loops to step 1' : 'transition to the next step') + '</div>';
+    });
+    html += '</div>';
+  });
+  if (ladderSteps.length) {
+    html += '<div class="sfc-col"><div class="g-empty">Step bits</div>';
+    ladderSteps.forEach((step) => {
+      html += '<div class="sfc-step ' + (tags[step] ? 'on' : '') + '">' + escapeHtml(step) + '</div>';
+      html += '<div class="sfc-trans">transition when the advance rung is true</div>';
+    });
+    html += '</div>';
+  }
+  box.innerHTML = html || '<div class="g-empty">No sequencer or Step_ bits in this program.</div>';
+}
+
+function renderViews() {
+  renderGraph();
+  renderFb();
+  renderSfc();
+}
+
+function publishCoils() {
+  const coilOrder = ['Fault', 'Motor_Run', 'Warning', 'Run_Lamp', 'Motor_Stop', 'Rise_Edge'];
+  ladderCoils = ladderWrites.filter((name) => !/^DO_\d+$/.test(name)).sort((a, b) => {
+    const ao = coilOrder.indexOf(a);
+    const bo = coilOrder.indexOf(b);
+    if (ao !== bo) return (ao < 0 ? 99 : ao) - (bo < 0 ? 99 : bo);
+    return a.localeCompare(b);
+  });
+}
+
 function scan() {
   tags.AI_Run += aiRunDir * 0.8;
   if (tags.AI_Run >= 100) { tags.AI_Run = 100; aiRunDir = -1; }
   if (tags.AI_Run <= 0) { tags.AI_Run = 0; aiRunDir = 1; }
 
+  taskNow = 'Continuous';
   if (logicFn) {
     try {
       logicFn();
+      if (periodicFn) {
+        periodicAcc += SCAN_MS;
+        if (periodicAcc >= taskPeriod) {
+          periodicAcc -= taskPeriod;
+          taskNow = 'Periodic';
+          periodicFn();
+        }
+      }
       if (tags.AI_Run < 60) tags.AI_Run_WasHigh = false;
       document.getElementById('error').textContent = '';
     } catch (e) {
@@ -1312,6 +1967,7 @@ function scan() {
   scanCount++;
   updatePanel();
   renderLadder();
+  renderViews();
   updateST();
 }
 
@@ -1319,18 +1975,48 @@ function updatePLC() {
   const oldWrites = ladderWrites.slice();
   const oldSteps = ladderSteps.slice();
   currentLadderText = document.getElementById('ladderEditor').value;
-  currentLogic = parseLadder(currentLadderText);
-  oldWrites.forEach((name) => {
-    if (ladderWrites.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
-  });
-  oldSteps.forEach((name) => {
-    if (ladderSteps.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
-  });
-  Object.keys(tags).forEach((key) => {
-    if (key.startsWith('__seal_') || key.startsWith('__hyst_')) delete tags[key];
-  });
   try {
-    logicFn = function() { with (tags) { eval(currentLogic); } };
+    const prog = prepareProgram(currentLadderText);
+    udtDefs = {};
+    prog.udts.forEach((u) => { udtDefs[u.name] = u; });
+    sqoDefs = {};
+    prog.sqos.forEach((s) => { sqoDefs[s.name] = s; });
+    sqoView = prog.sqos.map((s) => ({ name: s.name, steps: s.steps.slice() }));
+    continuousName = prog.continuousName || 'MainTask';
+    periodicName = prog.periodicName || '';
+    taskPeriod = prog.periodicMs || 1000;
+    periodicAcc = 0;
+    aoiState = {};
+    compileAois(prog.aois);
+    Object.keys(tags).forEach((key) => {
+      if (tags[key] && tags[key]._sqo) delete tags[key];
+    });
+    currentLogic = parseLadder(prog.main);
+    periodicFn = null;
+    periodicST = '';
+    if (prog.periodic.trim()) {
+      const periodicLogic = parseLadder(prog.periodic, { quiet: true });
+      periodicST = parsedQuiet ? parsedQuiet.st : '';
+      if (parsedQuiet) {
+        parsedQuiet.coils.forEach((name) => { if (ladderWrites.indexOf(name) < 0) ladderWrites.push(name); });
+        parsedQuiet.steps.forEach((name) => { if (ladderSteps.indexOf(name) < 0) ladderSteps.push(name); });
+        publishCoils();
+      }
+      const periodicCode = periodicLogic;
+      periodicFn = function () { with (tags) { eval(periodicCode); } };
+      lastST += '\n(* Periodic ' + periodicName + ' *)\n' + periodicST;
+    }
+    runMode = 'LAD';
+    oldWrites.forEach((name) => {
+      if (ladderWrites.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
+    });
+    oldSteps.forEach((name) => {
+      if (ladderSteps.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
+    });
+    Object.keys(tags).forEach((key) => {
+      if (key.startsWith('__seal_') || key.startsWith('__hyst_')) delete tags[key];
+    });
+    logicFn = function () { with (tags) { eval(currentLogic); } };
     document.getElementById('error').textContent = 'PLC updated.';
     updateST();
     renderLadder();
@@ -1648,6 +2334,193 @@ window.onclick = function(event) {
   if (event.target == document.getElementById('cheatModal')) closeCheat();
 }
 
+function xmlEsc(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function programToXml(text) {
+  let xml = '<plcsim version="0.44">\n<note>PLC Sim exchange. Not a Studio 5000 ACD file.</note>\n';
+  let mode = '';
+  String(text || '').split('\n').forEach((raw) => {
+    const line = raw.trim();
+    if (!line) return;
+    if (line.startsWith('//')) { xml += '<note>' + xmlEsc(line) + '</note>\n'; return; }
+    if (/^TASK\s+CONTINUOUS\b/i.test(line)) {
+      xml += '<task type="CONTINUOUS" name="' + xmlEsc(line.split(/\s+/)[2] || 'MainTask') + '"/>\n';
+      mode = '';
+      return;
+    }
+    if (/^TASK\s+PERIODIC\b/i.test(line)) {
+      const parts = line.split(/\s+/);
+      xml += '<task type="PERIODIC" name="' + xmlEsc(parts[2] || 'Periodic') + '" interval="' + xmlEsc(parts[3] || '1000') + '"/>\n';
+      mode = '';
+      return;
+    }
+    if (/^UDT\s+/i.test(line)) { xml += '<udt name="' + xmlEsc(line.split(/\s+/)[1]) + '">\n'; mode = 'udt'; return; }
+    if (/^END_UDT$/i.test(line)) { xml += '</udt>\n'; mode = ''; return; }
+    if (mode === 'udt') {
+      const member = line.split(/\s+/);
+      xml += '<member type="' + xmlEsc(member[0]) + '" name="' + xmlEsc(member[1] || '') + '"/>\n';
+      return;
+    }
+    if (/^SQO\s+/i.test(line)) { xml += '<sqo name="' + xmlEsc(line.split(/\s+/)[1]) + '">\n'; mode = 'sqo'; return; }
+    if (/^END_SQO$/i.test(line)) { xml += '</sqo>\n'; mode = ''; return; }
+    if (mode === 'sqo') {
+      const step = /^STEP\s+([A-Za-z_]\w*)/i.exec(line);
+      if (step) xml += '<step>' + xmlEsc(step[1]) + '</step>\n';
+      return;
+    }
+    if (/^AOI\s+/i.test(line)) { xml += '<aoi name="' + xmlEsc(line.split(/\s+/)[1]) + '">\n'; mode = 'aoi'; return; }
+    if (/^END_AOI$/i.test(line)) { xml += '</aoi>\n'; mode = ''; return; }
+    if (mode === 'aoi') {
+      const param = /^(IN|OUT)\s+([A-Za-z_]\w*)/i.exec(line);
+      if (param) xml += '<' + param[1].toLowerCase() + '>' + xmlEsc(param[2]) + '</' + param[1].toLowerCase() + '>\n';
+      else xml += '<rung>' + xmlEsc(line) + '</rung>\n';
+      return;
+    }
+    const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?$/i.exec(line);
+    if (decl) {
+      xml += '<tag type="' + decl[1].toUpperCase() + '" name="' + xmlEsc(decl[2]) + '"' + (decl[3] ? ' len="' + decl[3] + '"' : '') + '/>\n';
+      return;
+    }
+    const inst = /^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/.exec(line);
+    if (inst) {
+      xml += '<instance udt="' + xmlEsc(inst[1]) + '" name="' + xmlEsc(inst[2]) + '"/>\n';
+      return;
+    }
+    xml += '<rung>' + xmlEsc(line) + '</rung>\n';
+  });
+  xml += '</plcsim>\n';
+  return xml;
+}
+function xmlToLadder(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('That XML did not parse.');
+  const root = doc.getElementsByTagName('plcsim')[0];
+  if (!root) throw new Error('The root element must be plcsim.');
+  const out = [];
+  Array.from(root.children).forEach((el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'note') {
+      const note = el.textContent.trim();
+      if (note.indexOf('Not a Studio 5000') >= 0) return;
+      out.push(note.indexOf('//') === 0 ? note : '// ' + note);
+    } else if (tag === 'tag') {
+      out.push(el.getAttribute('type') + ' ' + el.getAttribute('name') + (el.getAttribute('len') ? '[' + el.getAttribute('len') + ']' : ''));
+    } else if (tag === 'udt') {
+      out.push('UDT ' + el.getAttribute('name'));
+      Array.from(el.children).forEach((member) => {
+        if (member.tagName.toLowerCase() === 'member') out.push(member.getAttribute('type') + ' ' + member.getAttribute('name'));
+      });
+      out.push('END_UDT');
+    } else if (tag === 'instance') {
+      out.push(el.getAttribute('udt') + ' ' + el.getAttribute('name'));
+    } else if (tag === 'task') {
+      const interval = el.getAttribute('interval');
+      out.push('TASK ' + el.getAttribute('type') + ' ' + el.getAttribute('name') + (interval ? ' ' + interval : ''));
+    } else if (tag === 'rung') {
+      out.push(el.textContent.trim());
+    } else if (tag === 'sqo') {
+      out.push('SQO ' + el.getAttribute('name'));
+      Array.from(el.getElementsByTagName('step')).forEach((step) => out.push('STEP ' + step.textContent.trim()));
+      out.push('END_SQO');
+    } else if (tag === 'aoi') {
+      out.push('AOI ' + el.getAttribute('name'));
+      Array.from(el.children).forEach((child) => {
+        const name = child.tagName.toLowerCase();
+        if (name === 'in') out.push('IN ' + child.textContent.trim());
+        else if (name === 'out') out.push('OUT ' + child.textContent.trim());
+        else if (name === 'rung') out.push(child.textContent.trim());
+      });
+      out.push('END_AOI');
+    }
+  });
+  return out.join('\n');
+}
+function csvFields(line) {
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line.charAt(i);
+    if (quoted) {
+      if (ch === '"') {
+        if (line.charAt(i + 1) === '"') { cur += '"'; i++; }
+        else quoted = false;
+      } else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function recordsToLadder(lines) {
+  const out = [];
+  lines.forEach((line) => {
+    const fields = csvFields(line.trim());
+    const kind = (fields[0] || '').toUpperCase();
+    if (!kind || kind === 'PLCSIM' || kind === 'NOTE') return;
+    if (kind === 'LINE') out.push(fields.slice(1).join(','));
+    else if (kind === 'TAG') out.push(fields[1] + ' ' + fields[2] + (fields[3] ? '[' + fields[3] + ']' : ''));
+    else if (kind === 'UDT') {
+      out.push('UDT ' + fields[1]);
+      for (let i = 2; i < fields.length; i++) {
+        const member = /^([A-Za-z_]\w*):([A-Za-z_]\w*)$/.exec(fields[i]);
+        if (member) out.push(member[2] + ' ' + member[1]);
+      }
+      out.push('END_UDT');
+    } else if (kind === 'MEMBER') out.push(fields[1] + ' ' + fields[2]);
+    else if (kind === 'INSTANCE') out.push(fields[1] + ' ' + fields[2]);
+    else if (kind === 'TASK') out.push('TASK ' + fields[1] + ' ' + (fields[2] || '') + (fields[3] ? ' ' + fields[3] : ''));
+    else if (kind === 'RUNG' || kind === 'AOI_RUNG') out.push(fields.slice(1).join(','));
+    else if (kind === 'SQO') {
+      out.push('SQO ' + fields[1]);
+      for (let i = 2; i < fields.length; i++) out.push('STEP ' + fields[i]);
+      out.push('END_SQO');
+    } else if (kind === 'AOI') {
+      out.push('AOI ' + fields[1]);
+      for (let i = 2; i < fields.length; i++) {
+        const param = /^(IN|OUT):([A-Za-z_]\w*)$/i.exec(fields[i]);
+        if (param) out.push(param[1].toUpperCase() + ' ' + param[2]);
+      }
+    } else if (kind === 'END_AOI') out.push('END_AOI');
+  });
+  return out.join('\n');
+}
+function decodeExchange(text) {
+  const raw = String(text || '').replace(/^\uFEFF/, '').trim();
+  if (!raw) throw new Error('The file is empty.');
+  if (raw.charAt(0) === '<') return xmlToLadder(raw);
+  if (/^(PLCSIM|LINE|TAG|RUNG|UDT|SQO|AOI|TASK|MEMBER|INSTANCE)\b/im.test(raw)) return recordsToLadder(raw.split(/\r?\n/));
+  throw new Error('Use the PLC Sim XML or CSV exchange. ACD files are not supported.');
+}
+function exportProgram() {
+  const xml = programToXml(document.getElementById('ladderEditor').value);
+  const blob = new Blob([xml], { type: 'text/xml' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'plcsim-program.xml';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+function importProgramFile(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      const ladder = decodeExchange(String(reader.result || ''));
+      const run = confirm('Load into PLC now?');
+      document.getElementById('ladderEditor').value = ladder;
+      if (run) updatePLC();
+      else document.getElementById('error').textContent = 'Imported into the editor.';
+    } catch (e) {
+      document.getElementById('error').textContent = 'Update error: ' + e.message;
+    }
+  };
+  reader.readAsText(file);
+}
 function getSaved() {
   try { return JSON.parse(localStorage.getItem('plcsim_saves') || '{}'); }
   catch(e) { return {}; }
