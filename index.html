@@ -190,7 +190,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         </div>
         <div class="running-analog" style="background:#fff3e0; margin-top:6px;">
           <span class="tag-label">TON_1</span><br>
-          Preset: <input type="number" id="timerPreset" value="10000" min="100" max="60000" step="100" style="width:70px;" onchange="setTimerPreset(this.value)"> ms<br>
+          Preset: <input type="number" id="timerPreset" value="10000" min="100" max="60000" step="100" style="width:70px;" onchange="setTimerPreset(this.value)"> ms <span id="timerSec">(10 s)</span><br>
           <span id="timerStatus">Idle</span> &nbsp; ACC: <strong id="timerAcc">0</strong> ms
         </div>
         <h3 style="margin-top:8px;">TIMERS AND COUNTERS</h3>
@@ -214,7 +214,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <textarea id="ladderEditor">
 // Pure ladder only
 // Motor: AUTO + AI_Run >= 70, off at <= 30
-// Warning: rising through 60
+// Warning: rising through 60, then TON_1 times its preset (10000 ms, 10 seconds)
 // Safety: OFF, ESD, or Fault stops Motor_Run and Warning
 
 | AI_Run >= 70  Auto_Mode  !Off_Mode  !EStop_Latched  !Fault   Motor_Run
@@ -236,6 +236,9 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 |----[>=]-------]/[-------------]/[--------]/[-------------]/[------( )-----|
 
 | Rise_Edge  !Off_Mode  !EStop_Latched  !Fault   TON_1
+|----] [----]/[--------]/[-------------]/[------(TON)-----|
+
+| TON_1.TT  !Off_Mode  !EStop_Latched  !Fault   TON_1
 |----] [----]/[--------]/[-------------]/[------(TON)-----|
 
 | TON_1.TT  !Off_Mode  !EStop_Latched  !Fault   Warning
@@ -1456,6 +1459,8 @@ function updatePanel() {
   if (t) {
     text('timerAcc', t.ACC);
     text('timerStatus', t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle'));
+    const sec = Math.round(Number(t.PRE) / 100) / 10;
+    text('timerSec', '(' + (sec % 1 ? sec.toFixed(1) : String(sec)) + ' s)');
     syncValue('timerPreset', t.PRE);
   }
   text('scans', scanCount);
