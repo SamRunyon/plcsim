@@ -89,6 +89,9 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 .sfc-step.on { border-color: #2ecc71; color: #b7f5c8; background: #14301c; }
 .sfc-trans { border-left: 3px solid #8ec8ff; margin-left: 18px; padding: 6px 10px; color: #9cf; font-size: 12px; }
 .g-empty { color: #888; padding: 8px; }
+.graph-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 6px; }
+.graph-tools input { background: #111; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 4px 6px; width: 110px; }
+.g-or { color: #8ec8ff; font-size: 11px; font-weight: 700; margin: 0 4px; }
 .btn { padding: 6px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; color: white; margin: 3px; font-size: 12px; }
 .btn-start { background: #4caf50; }
 .btn-neutral { background: #555; }
@@ -186,7 +189,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         </div>
         <div class="running-analog" id="taskBox">
           <span class="tag-label">Task</span><br>
-          <span id="taskStatus">Continuous: MainTask</span>
+          <span id="taskStatus">Continuous: MainTask is running</span>
         </div>
         <div class="running-analog" style="background:#fff3e0; margin-top:6px;">
           <span class="tag-label">TON_1</span><br>
@@ -197,8 +200,8 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         <div class="instr-status" id="instrStatus">No timers or counters yet</div>
       </div>
       <div class="io-grid">
-        <div class="io-section"><h3>DIGITAL INPUTS DI_1–DI_8</h3><div class="io-hint">Switches or the program. Not tied to outputs.</div><div class="switch-row" id="diRow"></div></div>
-        <div class="io-section"><h3>DIGITAL OUTPUTS DO_1–DO_8</h3><div class="io-hint">Program only. A rung or ST line must write the tag.</div><div class="switch-row" id="doRow"></div></div>
+        <div class="io-section"><h3>DIGITAL INPUTS DI_1–DI_8</h3><div class="io-hint">Panel inputs only. The ladder reads them.</div><div class="switch-row" id="diRow"></div></div>
+        <div class="io-section"><h3>DIGITAL OUTPUTS DO_1–DO_8</h3><div class="io-hint">Outputs only. A rung must write the tag. No automatic mapping.</div><div class="switch-row" id="doRow"></div></div>
       </div>
     </div>
     <div class="status">Scans: <span class="scan" id="scans">0</span></div>
@@ -313,14 +316,26 @@ END_IF;
       <button class="btn btn-neutral" id="tabFb" type="button" onclick="showView('fb')">Function Block</button>
       <button class="btn btn-neutral" id="tabSfc" type="button" onclick="showView('sfc')">SFC</button>
     </div>
-    <div id="pane_graph"><div class="ladder g-ladder" id="graphLadder"></div></div>
+    <div id="pane_graph">
+      <div class="graph-tools">
+        <input id="graphTag" value="Start_PB" aria-label="Tag">
+        <input id="graphNum" value="1000" aria-label="Preset or length" style="width:70px;">
+        <button class="btn btn-neutral" type="button" onclick="graphAddRung()">Add rung</button>
+        <button class="btn btn-neutral" type="button" onclick="graphAddContact(false)">Add contact</button>
+        <button class="btn btn-neutral" type="button" onclick="graphAddCoil()">Add coil</button>
+        <button class="btn btn-neutral" type="button" onclick="graphAddTon()">Add TON</button>
+        <button class="btn btn-neutral" type="button" onclick="graphAddSqo()">Add SQO</button>
+        <button class="btn btn-neutral" type="button" onclick="graphAddSeal()">Add seal</button>
+      </div>
+      <div class="ladder g-ladder" id="graphLadder"></div>
+    </div>
     <div id="pane_fb" style="display:none"><div class="ladder g-ladder" id="fbView"></div></div>
     <div id="pane_sfc" style="display:none"><div class="ladder g-ladder" id="sfcView"></div></div>
   </div>
 </div>
 
 <h1>PLC Sim</h1>
-<div class="subtitle">v0.44 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
+<div class="subtitle">v0.45 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div id="cheatModal" class="modal">
   <div class="modal-content">
@@ -362,10 +377,11 @@ END_IF;
     <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. One user type:<br><code>UDT Motor<br>BOOL Run<br>INT Speed<br>END_UDT<br>Motor Pump1</code><br>Use <code>Pump1.Run</code> and <code>Buf[0]</code> on a rung. Tags you use are created for you.</div>
     <div class="tip"><strong>Sequencer (SQO)</strong><br><code>| Start_PB 3 SQO_1<br>|----] [--------(SQO)-----|</code><br>Each rising edge moves .POS from 0 to 1, 2, then .LEN. .LEN is the number on the rung, or 3 when the number is left off. .EN follows the rung. .DN turns on when .POS reaches .LEN and can drive a coil. The next rising edge returns .POS to 1. Later rungs can use .POS, .EN, and .DN.<br>A step list still drives one output per position:<br><code>SQO Light<br>STEP Red_Lamp<br>STEP Green_Lamp<br>STEP Yellow_Lamp<br>END_SQO<br>| 1000 TON_1<br>|----(TON)-----|<br>| TON_1.DN Light<br>|----] [----(SQO)-----|</code><br>Position starts at the first step. Each timer done or other rising rung advances one step and loops. .DN of the timer is reset so the next step can time.</div>
     <div class="tip"><strong>Structured text</strong><br>Open the Structured Text tab, write IF / assignments / compares / <code>TON_1(Start_PB, 1000);</code>, then click Run Structured Text. The ASCII ladder stays in its editor. Equivalent Structured Text under the ladder is a view of the ladder. It does not replace the editor.</div>
-    <div class="tip"><strong>Tasks</strong><br><code>TASK CONTINUOUS MainTask</code> runs every scan. <code>TASK PERIODIC SlowTask 1000</code> runs on that millisecond interval. The panel shows which one ran.</div>
+    <div class="tip"><strong>Tasks</strong><br><code>TASK CONTINUOUS MainTask</code> runs every scan. <code>TASK PERIODIC SlowTask 1000</code> runs on that millisecond interval. The panel shows which task is running and the last periodic run time.</div>
     <div class="tip"><strong>Add-On Instruction</strong><br><code>AOI MotorSeal<br>IN Start<br>IN Stop<br>OUT Run<br>| Start Stop Run<br>|----] [---] [---( )-----|<br>| Run<br>END_AOI<br>| Start_PB Stop_PB Motor_Run MotorSeal<br>|----] [------] [------(AOI)-----|</code><br>The arguments are tag names, in IN then OUT order. Internal ladder or ST is allowed. One AOI definition.</div>
-    <div class="tip"><strong>I/O</strong><br>DI_1 through DI_8 follow the switches or a rung. DO_1 through DO_8 change only when ladder or ST writes them. AI_1, AI_2, and AI_3 follow the sliders or a rung. AI_Run is the panel ramp. Nothing maps a coil to an output unless you write that DO tag.</div>
-    <div class="tip"><strong>Import and export</strong><br>Export writes <code>plcsim-program.xml</code>. This is not a Studio 5000 .ACD file. Import accepts that XML, or a CSV record list. See the bottom of this page and the README. Full .ACD projects, online edits, and a full graphical editor are outside this trainer.</div>
+    <div class="tip"><strong>I/O</strong><br>DI_1 through DI_8 are panel inputs. The ladder reads them and a rung cannot write them. DO_1 through DO_8 are outputs. Only a rung writes them, and nothing maps a coil onto an output by itself. AI_1, AI_2, and AI_3 come from the sliders. AI_Run is the panel ramp.</div>
+    <div class="tip"><strong>Graphical ladder</strong><br>Add a rung, then a contact, coil, TON, or SQO. The tag box names the bit or instruction. The number box is the timer preset or the sequencer length. Add seal puts the coil around the first contact. The ASCII editor and the picture stay in step. Click Update PLC to run it.</div>
+    <div class="tip"><strong>Import and export</strong><br>Export writes <code>plcsim-program.xml</code>. This is not a Studio 5000 .ACD file. Import accepts that XML, or a CSV record list. See the bottom of this page and the README. Full .ACD projects are outside this trainer.</div>
     <div class="tip"><strong>Sequence (one timer)</strong><br>Step bits latch, and only one Step_ bit is on. The STEP BITS lamps and the coil lamps use these tag names. TON_1.DN advances one step and the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Step_Red                            TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Green                          TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Yellow                         TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Red    TON_1.DN                Step_Green<br>|----] [----] [-----------------------( )-----|<br>| Step_Green  TON_1.DN                Step_Yellow<br>|----] [----] [-----------------------( )-----|<br>| Step_Yellow TON_1.DN                Step_Red<br>|----] [----] [-----------------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
     <div class="tip"><strong>Math</strong><br><code>| AI_1 AI_2 Total<br>|----] [----] [----(ADD)-----|</code><br><code>| 25 Speed<br>|----] [--------(MOV)-----|</code></div>
   </div>
@@ -400,6 +416,7 @@ let periodicFn = null;
 let periodicST = '';
 let taskPeriod = 1000;
 let periodicAcc = 0;
+let lastPeriodicLabel = '';
 let taskNow = 'Continuous';
 let continuousName = 'MainTask';
 let periodicName = '';
@@ -540,7 +557,12 @@ function _cast(name, value) {
   return value;
 }
 
+function _inputOnly(name) {
+  return /^DI_[1-8]$/.test(String(name));
+}
+
 function _store(name, value) {
+  if (_inputOnly(name)) return;
   value = _cast(name, value);
   const root = mem();
   const arr = /^([A-Za-z_]\w*)\[(\d+)\]$/.exec(name);
@@ -1550,10 +1572,11 @@ function esdReset() {
 }
 
 function taskText() {
-  const cont = 'Continuous: ' + (continuousName || 'MainTask') + (runMode === 'ST' ? ' (structured text)' : '');
-  if (!periodicFn) return cont + ' is running';
-  if (taskNow === 'Periodic') return cont + ' is running. Periodic: ' + periodicName + ' ran this scan (' + taskPeriod + ' ms)';
-  return cont + ' is running. Periodic: ' + periodicName + ' every ' + taskPeriod + ' ms';
+  const cont = 'Continuous: ' + (continuousName || 'MainTask') + (runMode === 'ST' ? ' (structured text)' : '') + ' is running';
+  if (!periodicFn) return cont;
+  const now = taskNow === 'Periodic' ? ' This scan is periodic.' : '';
+  const last = lastPeriodicLabel ? lastPeriodicLabel : 'not yet';
+  return cont + '. Periodic: ' + periodicName + ' every ' + taskPeriod + ' ms. Last run: ' + last + '.' + now;
 }
 
 function prepareProgram(text) {
@@ -1833,31 +1856,208 @@ function evalExpr(expr) {
   catch (e) { return false; }
 }
 
-function displayRungs(text) {
-  const prog = prepareProgram(text);
-  const lines = (prog.main + '\n' + prog.periodic).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'));
-  const rungs = [];
+let graphEdit = null;
+let graphRungIndex = -1;
+
+function lastRungBlock(blocks) {
+  for (let i = blocks.length - 1; i >= 0; i--) if (blocks[i].type === 'rung') return blocks[i];
+  return null;
+}
+
+function parseEditorBlocks(text) {
+  const blocks = [];
+  let mode = '';
   let pending = null;
-  function push(kind) {
+  function flushPending() {
     if (!pending) return;
-    rungs.push({ tokens: pending, kind: kind });
+    const last = lastRungBlock(blocks);
+    const seal = pending.tokens.length === 1 && last && last.tokens.length && pending.tokens[0] === last.tokens[last.tokens.length - 1];
+    if (seal) last.branches.push(pending.tokens);
+    else if (pending.tokens.length) blocks.push(pending);
     pending = null;
   }
-  lines.forEach((line) => {
-    if (/^(BOOL|INT|DINT|REAL)\b/i.test(line)) return;
-    const inst = /^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/.exec(line);
-    if (inst && udtDefs[inst[1]]) return;
-    if (isArtLine(line)) return;
+  String(text || '').split('\n').forEach((raw) => {
+    const line = raw.trim();
+    if (mode) {
+      blocks.push({ type: 'raw', text: raw });
+      if (/^END_(UDT|AOI|SQO)$/i.test(line)) mode = '';
+      return;
+    }
+    if (/^(UDT|AOI|SQO)\b/i.test(line)) {
+      flushPending();
+      mode = 'block';
+      blocks.push({ type: 'raw', text: raw });
+      return;
+    }
+    if (isArtLine(line)) {
+      if (pending && blocks.length) {
+        const last = lastRungBlock(blocks);
+        if (last) last.branches.push(pending.tokens);
+        pending = null;
+      }
+      return;
+    }
     if (line.startsWith('|') && !line.includes('(')) {
-      if (pending) push('OTE');
-      pending = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
+      flushPending();
+      pending = { type: 'rung', tokens: line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean), branches: [], kind: '', closed: false };
       return;
     }
     const kind = kindFromSymbol(line);
-    if (kind && pending) push(kind);
+    if (kind && pending) {
+      pending.kind = kind;
+      pending.closed = true;
+      if (pending.tokens.length) blocks.push(pending);
+      pending = null;
+      return;
+    }
+    if (kind && !pending) {
+      const last = lastRungBlock(blocks);
+      if (last && !last.kind) { last.kind = kind; last.closed = true; }
+      return;
+    }
+    flushPending();
+    blocks.push({ type: 'raw', text: raw });
   });
-  if (pending) push('OTE');
-  return rungs;
+  flushPending();
+  return blocks;
+}
+
+function symbolFor(kind) {
+  if (!kind || kind === 'OTE') return '( )';
+  if (kind === 'OTL') return '(L)';
+  if (kind === 'OTU') return '(U)';
+  return '(' + kind + ')';
+}
+
+function blocksToText(blocks) {
+  const out = [];
+  blocks.forEach((block) => {
+    if (block.type === 'raw') { out.push(block.text); return; }
+    if (!block.tokens || !block.tokens.length) return;
+    const kind = block.kind || inferKind(block.tokens[block.tokens.length - 1] || '');
+    out.push('| ' + block.tokens.join('  '));
+    out.push('|----' + symbolFor(kind) + '-----|');
+    (block.branches || []).forEach((branch) => out.push('| ' + branch.join('  ')));
+  });
+  return out.join('\n');
+}
+
+function currentBlocks() {
+  if (graphEdit) return graphEdit;
+  return parseEditorBlocks(document.getElementById('ladderEditor').value);
+}
+
+function graphCommit(blocks) {
+  graphEdit = blocks;
+  document.getElementById('ladderEditor').value = blocksToText(blocks);
+  renderViews();
+}
+
+function copyBlocks(blocks) {
+  return blocks.map((block) => block.type === 'raw'
+    ? { type: 'raw', text: block.text }
+    : { type: 'rung', tokens: (block.tokens || []).slice(), branches: (block.branches || []).map((branch) => branch.slice()), kind: block.kind || '', closed: !!block.closed });
+}
+
+function mutateGraph(fn) {
+  const blocks = copyBlocks(currentBlocks());
+  fn(blocks);
+  graphCommit(blocks);
+}
+
+function graphTagValue() {
+  const el = document.getElementById('graphTag');
+  const raw = el && el.value ? el.value.trim() : '';
+  if (!/^[!]?[A-Za-z_][\w.]*$/.test(raw)) return '';
+  return raw.replace(/^!/, '');
+}
+
+function graphNumValue(fallback) {
+  const el = document.getElementById('graphNum');
+  const raw = el && el.value ? el.value.trim() : '';
+  if (/^-?\d+(\.\d+)?$/.test(raw)) return raw;
+  return fallback;
+}
+
+function ensureTarget(blocks) {
+  const indexes = [];
+  blocks.forEach((block, index) => { if (block.type === 'rung') indexes.push(index); });
+  if (!indexes.length) {
+    blocks.push({ type: 'rung', tokens: [], branches: [], kind: 'OTE', closed: false });
+    graphRungIndex = 0;
+    return blocks[blocks.length - 1];
+  }
+  if (graphRungIndex < 0 || graphRungIndex >= indexes.length) graphRungIndex = indexes.length - 1;
+  return blocks[indexes[graphRungIndex]];
+}
+
+function graphAddRung() {
+  mutateGraph((blocks) => {
+    blocks.push({ type: 'rung', tokens: [], branches: [], kind: 'OTE', closed: false });
+    graphRungIndex = blocks.filter((block) => block.type === 'rung').length - 1;
+  });
+}
+
+function graphAddContact(inv) {
+  const tag = graphTagValue();
+  if (!tag) return;
+  const bit = (inv ? '!' : '') + tag;
+  mutateGraph((blocks) => {
+    const rung = ensureTarget(blocks);
+    if (!rung.closed) rung.tokens.push(bit);
+    else rung.tokens.splice(Math.max(0, rung.tokens.length - 1), 0, bit);
+  });
+}
+
+function graphAddCoil() {
+  const tag = graphTagValue();
+  if (!tag) return;
+  mutateGraph((blocks) => {
+    const rung = ensureTarget(blocks);
+    if (!rung.closed) rung.tokens.push(tag);
+    else rung.tokens[rung.tokens.length - 1] = tag;
+    rung.kind = 'OTE';
+    rung.closed = true;
+  });
+}
+
+function graphAddBox(kind, number, fallback) {
+  const tag = graphTagValue() || fallback;
+  mutateGraph((blocks) => {
+    const rung = ensureTarget(blocks);
+    if (rung.closed && rung.tokens.length) {
+      rung.tokens.pop();
+      if (rung.tokens.length && /^-?\d+(\.\d+)?$/.test(rung.tokens[rung.tokens.length - 1])) rung.tokens.pop();
+    }
+    rung.tokens.push(String(number), tag);
+    rung.kind = kind;
+    rung.closed = true;
+  });
+}
+
+function graphAddTon() { graphAddBox('TON', graphNumValue('1000'), 'TON_1'); }
+function graphAddSqo() { graphAddBox('SQO', graphNumValue('3'), 'SQO_1'); }
+
+function graphAddSeal() {
+  mutateGraph((blocks) => {
+    const rung = ensureTarget(blocks);
+    if (!rung.tokens.length) return;
+    const out = rung.tokens[rung.tokens.length - 1];
+    if (/^-?\d+(\.\d+)?$/.test(out)) return;
+    rung.branches.push([out]);
+    rung.closed = true;
+    if (!rung.kind) rung.kind = 'OTE';
+  });
+}
+
+function graphSelect(index) { graphRungIndex = index; }
+
+function displayRungs(text) {
+  return parseEditorBlocks(text).filter((block) => block.type === 'rung' && block.tokens && block.tokens.length).map((block) => ({
+    tokens: block.tokens,
+    kind: block.kind || inferKind(block.tokens[block.tokens.length - 1] || ''),
+    branches: block.branches || []
+  }));
 }
 
 function gContact(c) {
@@ -1875,20 +2075,25 @@ function gCoil(name, on) {
 function renderGraph() {
   const box = document.getElementById('graphLadder');
   if (!box) return;
-  const rungs = displayRungs(currentLadderText);
-  if (!rungs.length) { box.innerHTML = '<div class="g-empty">No rungs to draw.</div>'; return; }
-  box.innerHTML = rungs.map((rung) => {
+  const editor = document.getElementById('ladderEditor');
+  const rungs = displayRungs(editor ? editor.value : currentLadderText);
+  if (!rungs.length) { box.innerHTML = '<div class="g-empty">No rungs yet. Add a rung, then a contact and a coil.</div>'; return; }
+  box.innerHTML = rungs.map((rung, index) => {
     const contacts = parseSeries(rung.tokens || []);
     const out = contacts.length ? contacts[contacts.length - 1] : null;
     const ins = contacts.slice(0, -1).filter((c) => !/^-?\d+(\.\d+)?$/.test(c.text));
     const preset = (rung.tokens || []).filter((t) => /^-?\d+(\.\d+)?$/.test(t))[0] || '';
     const boxed = ['TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'ADD', 'SUB', 'MUL', 'DIV', 'MOV', 'SQO', 'AOI'].indexOf(rung.kind) >= 0;
-    let html = '<div class="g-rung"><div class="g-rail"></div>';
+    let html = '<div class="g-rung" onclick="graphSelect(' + index + ')"><div class="g-rail"></div>';
     ins.forEach((c) => { html += gContact(c); });
+    (rung.branches || []).forEach((branch) => {
+      html += '<div class="g-or">OR</div>';
+      parseSeries(branch).forEach((c) => { html += gContact(c); });
+    });
     if (boxed) {
       const inst = out ? out.text : rung.kind;
       const state = tags[inst];
-      const hot = !!(state && (state.EN || state.DN || state.TT || state._sqo));
+      const hot = !!(state && (state.EN || state.DN || state.TT || (state._sqo && state.POS > 0)));
       const extra = preset ? '<br>' + escapeHtml(preset) + (rung.kind === 'SQO' ? '' : ' ms') : '';
       html += '<div class="g-wire grow"></div><div class="g-box ' + (hot ? 'on' : '') + '"><b>' + escapeHtml(rung.kind) + '</b><br>' + escapeHtml(inst) + extra + '</div>';
     } else {
@@ -1986,6 +2191,7 @@ function scan() {
         if (periodicAcc >= taskPeriod) {
           periodicAcc -= taskPeriod;
           taskNow = 'Periodic';
+          lastPeriodicLabel = new Date().toLocaleTimeString();
           periodicFn();
         }
       }
@@ -2028,6 +2234,7 @@ function updatePLC() {
     periodicName = prog.periodicName || '';
     taskPeriod = prog.periodicMs || 1000;
     periodicAcc = 0;
+    lastPeriodicLabel = '';
     aoiState = {};
     compileAois(prog.aois);
     Object.keys(tags).forEach((key) => {
@@ -2391,7 +2598,7 @@ function xmlEsc(value) {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function programToXml(text) {
-  let xml = '<plcsim version="0.44">\n<note>PLC Sim exchange. Not a Studio 5000 ACD file.</note>\n';
+  let xml = '<plcsim version="0.45">\n<note>PLC Sim exchange. Not a Studio 5000 ACD file.</note>\n';
   let mode = '';
   String(text || '').split('\n').forEach((raw) => {
     const line = raw.trim();
@@ -2645,6 +2852,10 @@ function loadSelected() {
   loadSaved(name);
 }
 
+document.getElementById('ladderEditor').addEventListener('input', function () {
+  graphEdit = null;
+  renderGraph();
+});
 refreshSavedList();
 initTags();
 buildIO();
