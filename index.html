@@ -78,7 +78,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.37 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+<div class="subtitle">v0.38 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -113,6 +113,11 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
           <span class="tag-label">Enable_SW</span><br>
           <div class="knob on" id="knob_Enable" onclick="toggleTag('Enable_SW')"></div>
           <div class="mode-status on" id="status_Enable">ON</div>
+        </div>
+        <div class="selector">
+          <span class="tag-label">Cycle_Enable</span><br>
+          <div class="knob on" id="knob_Cycle_Enable" onclick="toggleTag('Cycle_Enable')"></div>
+          <div class="mode-status on" id="status_Cycle_Enable">ON</div>
         </div>
         <div class="estop" onclick="estop()"><span class="tag-label">ESD</span></div>
         <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
@@ -216,7 +221,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
-    <div class="tip"><strong>Sequence (one timer)</strong><br>A Step_ bit stays on until a later rung turns a different Step_ bit on. TON_1.DN advances one step, then the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>| Step_Red                            TON_1<br>| Step_Green                          TON_1<br>| Step_Yellow                         TON_1<br>| Step_Red    TON_1.DN                Step_Green<br>| Step_Green  TON_1.DN                Step_Yellow<br>| Step_Yellow TON_1.DN                Step_Red<br>| Step_Red                            Fault<br>| Step_Green                          Motor_Run<br>| Step_Yellow                         Warning</code></div>
+    <div class="tip"><strong>Sequence (one timer)</strong><br>Turn Cycle_Enable on. TON_1 runs while that switch is on. TON_1.DN moves one step: Step_Red, Step_Green, then Step_Yellow. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| Cycle_Enable                        TON_1<br>|----] [-----------------------------(TON)-----|<br>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Cycle_Enable  Step_Red  TON_1.DN    Step_Green<br>|----] [-------] [----] [-------------( )-----|<br>| Cycle_Enable  Step_Green TON_1.DN   Step_Yellow<br>|----] [-------] [----] [-------------( )-----|<br>| Cycle_Enable  Step_Yellow TON_1.DN  Step_Red<br>|----] [-------] [----] [-------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
   </div>
 </div>
 
@@ -259,7 +264,7 @@ function initTags() {
   tags.Step_Red = false;
   tags.Step_Green = false;
   tags.Step_Yellow = false;
-  tags.Cycle_Enable = false;
+  tags.Cycle_Enable = true;
   tags.Phase = 0;
   for (let i = 1; i <= DI_COUNT; i++) tags['DI_' + i] = false;
   for (let i = 1; i <= DO_COUNT; i++) tags['DO_' + i] = false;
@@ -312,9 +317,18 @@ function conditionExpr(conditions, invs) {
   return conditions.map((c, idx) => (invs[idx] ? '!(' + c + ')' : c)).join(' && ');
 }
 
+function exposeDone(expr) {
+  return expr.replace(/([A-Za-z_][\w]*)\.DN\b/g, '($1.DN||$1._dn)');
+}
+
+function isTimerToken(token) {
+  return /^TO[NF](_\d+)?$/i.test(token);
+}
+
 function timerBlock(timerName, enableExpr) {
   return [
-    `if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000 };`,
+    `if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000, _dn: false, _ran: false };`,
+    `${timerName}._ran = true;`,
     `if ((${enableExpr}) || ${timerName}.EN) {`,
     `  ${timerName}.EN = true;`,
     `  if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`,
@@ -331,9 +345,22 @@ function parseLadder(text) {
   let currentTags = [];
   let currentInverts = [];
   const rungs = [];
+  let pending = null;
+
+  function takePending(kind) {
+    if (!currentTags.length) return;
+    pending = {
+      kind: kind || (isTimerToken(currentTags[currentTags.length - 1]) ? 'ton' : 'ote'),
+      tags: currentTags.slice(),
+      invs: currentInverts.slice()
+    };
+    currentTags = [];
+    currentInverts = [];
+  }
 
   for (let line of lines) {
     if (line.startsWith('|') && !line.includes(']') && !line.includes('(')) {
+      if (pending) { rungs.push(pending); pending = null; }
       let raw = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
       currentTags = [];
       currentInverts = [];
@@ -349,16 +376,18 @@ function parseLadder(text) {
           currentInverts.push(inv);
         }
       }
+      takePending();
     } else if (line.includes('(TON)') || line.includes('( )')) {
-      rungs.push({
-        kind: line.includes('(TON)') ? 'ton' : 'ote',
-        tags: currentTags.slice(),
-        invs: currentInverts.slice()
-      });
+      if (pending) {
+        pending.kind = line.includes('(TON)') ? 'ton' : 'ote';
+        rungs.push(pending);
+        pending = null;
+      }
       currentTags = [];
       currentInverts = [];
     }
   }
+  if (pending) rungs.push(pending);
 
   const timerEnables = {};
   const timerSeen = {};
@@ -372,6 +401,15 @@ function parseLadder(text) {
     rung.skip = !!timerSeen[timerName];
     timerSeen[timerName] = true;
   });
+
+  if (rungs.length) {
+    logic.push('var _seqLock = false;');
+    Object.keys(timerEnables).forEach((timerName) => {
+      logic.push(`if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000, _dn: false, _ran: false };`);
+      logic.push(`${timerName}._dn = !!${timerName}.DN;`);
+      logic.push(`${timerName}._ran = false;`);
+    });
+  }
 
   for (const rung of rungs) {
     if (rung.kind === 'ton') {
@@ -390,16 +428,18 @@ function parseLadder(text) {
         logic.push(`Rise_Edge = (${expr}) && !AI_Run_WasHigh;`);
       } else if (coil.startsWith('Step_')) {
         const doneTimers = expr.match(/[A-Za-z_][\w]*\.DN/g) || [];
-        logic.push(`if (${expr}) {`);
+        const seen = exposeDone(expr);
+        logic.push(`if (!_seqLock && (${seen})) {`);
         logic.push(`  if (!${coil}) {`);
         logic.push(`    Step_Red = false; Step_Green = false; Step_Yellow = false;`);
         logic.push(`    ${coil} = true;`);
+        logic.push(`    _seqLock = true;`);
         doneTimers.forEach((bit) => {
           const timerName = bit.slice(0, -3);
           const again = (timerEnables[timerName] || ['false']).join(' || ');
           logic.push(`    if (typeof ${timerName} !== 'undefined') {`);
-          logic.push(`      ${timerName}.DN = false; ${timerName}.ACC = 0; ${timerName}.TT = false; ${timerName}.EN = false;`);
-          logic.push(`      if (${again}) {`);
+          logic.push(`      ${timerName}.DN = false; ${timerName}._dn = false; ${timerName}.ACC = 0; ${timerName}.TT = false; ${timerName}.EN = false;`);
+          logic.push(`      if (${timerName}._ran && (${again})) {`);
           logic.push(`        ${timerName}.EN = true;`);
           logic.push(`        if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`);
           logic.push(`      }`);
@@ -526,6 +566,7 @@ function updatePanel() {
   document.getElementById('scans').textContent = scanCount;
   updateModeStatus('Remote', tags.Remote);
   updateModeStatus('Enable', tags.Enable_SW);
+  updateModeStatus('Cycle_Enable', tags.Cycle_Enable);
   for (let i = 1; i <= DI_COUNT; i++) {
     const el = document.getElementById('di_led_' + i);
     if (el) el.classList.toggle('on', tags['DI_' + i]);
