@@ -78,7 +78,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.36 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+<div class="subtitle">v0.37 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -216,6 +216,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
+    <div class="tip"><strong>Sequence (one timer)</strong><br>A Step_ bit stays on until a later rung turns a different Step_ bit on. TON_1.DN advances one step, then the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>| Step_Red                            TON_1<br>| Step_Green                          TON_1<br>| Step_Yellow                         TON_1<br>| Step_Red    TON_1.DN                Step_Green<br>| Step_Green  TON_1.DN                Step_Yellow<br>| Step_Yellow TON_1.DN                Step_Red<br>| Step_Red                            Fault<br>| Step_Green                          Motor_Run<br>| Step_Yellow                         Warning</code></div>
   </div>
 </div>
 
@@ -306,11 +307,30 @@ function updateHOA() {
   }
 }
 
+function conditionExpr(conditions, invs) {
+  if (!conditions.length) return 'true';
+  return conditions.map((c, idx) => (invs[idx] ? '!(' + c + ')' : c)).join(' && ');
+}
+
+function timerBlock(timerName, enableExpr) {
+  return [
+    `if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000 };`,
+    `if ((${enableExpr}) || ${timerName}.EN) {`,
+    `  ${timerName}.EN = true;`,
+    `  if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`,
+    `  else { ${timerName}.TT = false; ${timerName}.DN = true; ${timerName}.EN = false; ${timerName}.ACC = 0; }`,
+    `} else {`,
+    `  ${timerName}.EN = false; ${timerName}.TT = false; ${timerName}.DN = false; ${timerName}.ACC = 0;`,
+    `}`
+  ];
+}
+
 function parseLadder(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//'));
   let logic = [];
   let currentTags = [];
   let currentInverts = [];
+  const rungs = [];
 
   for (let line of lines) {
     if (line.startsWith('|') && !line.includes(']') && !line.includes('(')) {
@@ -329,59 +349,75 @@ function parseLadder(text) {
           currentInverts.push(inv);
         }
       }
-    } else if (line.includes('(TON)')) {
-      if (currentTags.length) {
-        const timerName = currentTags[currentTags.length - 1];
-        const conditions = currentTags.slice(0, -1);
-        const invs = currentInverts.slice(0, -1);
-        let enableExpr = 'true';
-        if (conditions.length) {
-          enableExpr = conditions.map((c, idx) => invs[idx] ? '!(' + c + ')' : c).join(' && ');
-        }
-        logic.push(`if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000 };`);
-        logic.push(`if ((${enableExpr}) || ${timerName}.EN) {`);
-        logic.push(`  ${timerName}.EN = true;`);
-        logic.push(`  if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`);
-        logic.push(`  else { ${timerName}.TT = false; ${timerName}.DN = true; ${timerName}.EN = false; ${timerName}.ACC = 0; }`);
-        logic.push(`} else {`);
-        logic.push(`  ${timerName}.EN = false; ${timerName}.TT = false; ${timerName}.DN = false; ${timerName}.ACC = 0;`);
+    } else if (line.includes('(TON)') || line.includes('( )')) {
+      rungs.push({
+        kind: line.includes('(TON)') ? 'ton' : 'ote',
+        tags: currentTags.slice(),
+        invs: currentInverts.slice()
+      });
+      currentTags = [];
+      currentInverts = [];
+    }
+  }
+
+  const timerEnables = {};
+  const timerSeen = {};
+  rungs.forEach((rung) => {
+    if (rung.kind !== 'ton' || !rung.tags.length) return;
+    const timerName = rung.tags[rung.tags.length - 1];
+    const enable = conditionExpr(rung.tags.slice(0, -1), rung.invs.slice(0, -1));
+    if (!timerEnables[timerName]) timerEnables[timerName] = [];
+    timerEnables[timerName].push('(' + enable + ')');
+    rung.timerName = timerName;
+    rung.skip = !!timerSeen[timerName];
+    timerSeen[timerName] = true;
+  });
+
+  for (const rung of rungs) {
+    if (rung.kind === 'ton') {
+      if (rung.skip || !rung.timerName) continue;
+      logic.push(...timerBlock(rung.timerName, timerEnables[rung.timerName].join(' || ')));
+      continue;
+    }
+    if (!rung.tags.length) continue;
+    const coil = rung.tags[rung.tags.length - 1];
+    const conditions = rung.tags.slice(0, -1);
+    const invs = rung.invs.slice(0, -1);
+    if (conditions.length) {
+      const expr = conditionExpr(conditions, invs);
+      const alreadySetTrue = logic.some(l => l.includes(coil + ' = true'));
+      if (coil === 'Rise_Edge') {
+        logic.push(`Rise_Edge = (${expr}) && !AI_Run_WasHigh;`);
+      } else if (coil.startsWith('Step_')) {
+        const doneTimers = expr.match(/[A-Za-z_][\w]*\.DN/g) || [];
+        logic.push(`if (${expr}) {`);
+        logic.push(`  if (!${coil}) {`);
+        logic.push(`    Step_Red = false; Step_Green = false; Step_Yellow = false;`);
+        logic.push(`    ${coil} = true;`);
+        doneTimers.forEach((bit) => {
+          const timerName = bit.slice(0, -3);
+          const again = (timerEnables[timerName] || ['false']).join(' || ');
+          logic.push(`    if (typeof ${timerName} !== 'undefined') {`);
+          logic.push(`      ${timerName}.DN = false; ${timerName}.ACC = 0; ${timerName}.TT = false; ${timerName}.EN = false;`);
+          logic.push(`      if (${again}) {`);
+          logic.push(`        ${timerName}.EN = true;`);
+          logic.push(`        if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`);
+          logic.push(`      }`);
+          logic.push(`    }`);
+        });
+        logic.push(`  }`);
         logic.push(`}`);
-      }
-      currentTags = [];
-      currentInverts = [];
-    } else if (line.includes('( )')) {
-      if (currentTags.length) {
-        const coil = currentTags[currentTags.length - 1];
-        const conditions = currentTags.slice(0, -1);
-        const invs = currentInverts.slice(0, -1);
-        if (conditions.length) {
-          let parts = conditions.map((c, idx) => {
-            let expr = c;
-            if (c.includes('.TT')) expr = c;
-            if (invs[idx]) expr = '!(' + expr + ')';
-            return expr;
-          });
-          let expr = parts.join(' && ');
-          const alreadySetTrue = logic.some(l => l.includes(coil + ' = true'));
-          if (coil === 'Rise_Edge') {
-            logic.push(`Rise_Edge = (${expr}) && !AI_Run_WasHigh;`);
-          } else if (coil.startsWith('Step_') || coil === 'Phase' || coil === 'Cycle_Enable') {
-            logic.push(`if (${expr}) ${coil} = true;`);
-          } else if (expr.includes('>=') || expr.includes('<=')) {
-            if (!alreadySetTrue && expr.includes('>=')) {
-              logic.push(`if (${expr}) ${coil} = true;`);
-            } else {
-              logic.push(`if (${expr}) ${coil} = false;`);
-            }
-          } else {
-            logic.push(`${coil} = (${expr});`);
-          }
+      } else if (expr.includes('>=') || expr.includes('<=')) {
+        if (!alreadySetTrue && expr.includes('>=')) {
+          logic.push(`if (${expr}) ${coil} = true;`);
         } else {
-          logic.push(`${coil} = true;`);
+          logic.push(`if (${expr}) ${coil} = false;`);
         }
+      } else {
+        logic.push(`${coil} = (${expr});`);
       }
-      currentTags = [];
-      currentInverts = [];
+    } else {
+      logic.push(`${coil} = true;`);
     }
   }
 
@@ -548,9 +584,6 @@ function scan() {
     tm.EN = tm.TT = tm.DN = false; tm.ACC = 0;
   }
 
-  // Ladder now controls steps and lights
-  // Step bits latch; coils set Fault/Motor_Run/Warning from ladder
-
   scanCount++;
   updatePanel();
   renderLadder();
@@ -562,7 +595,7 @@ function updatePLC() {
   currentLogic = parseLadder(currentLadderText);
   try {
     logicFn = function() { with (tags) { eval(currentLogic); } };
-    document.getElementById('error').textContent = 'PLC updated. Step bits latch.';
+    document.getElementById('error').textContent = 'PLC updated.';
     updateST();
     renderLadder();
     scan();
