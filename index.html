@@ -230,7 +230,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </div>
 
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.41 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
+<div class="subtitle">v0.42 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div id="cheatModal" class="modal">
   <div class="modal-content">
@@ -261,8 +261,9 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 
     <h3>Beginner Tips</h3>
     <div class="tip"><strong>Seal-in circuit</strong><br>A following line that names only the coil ORs that contact around the first contact:<br><code>| Start_PB Stop_PB Enable_SW Auto_Mode Motor_Run<br>| Motor_Run</code><br>That stays on after Start_PB is released while Stop_PB, Enable_SW, and Auto_Mode stay true. Stop_PB is true when the stop button is released.</div>
+    <div class="tip"><strong>Parallel branch</strong><br>Contacts on the next line, drawn with dashes and no instruction, are in parallel with the first contact. The rest of the rung stays in series:<br><code>| A B Out<br>|----] [----] [----( )-----|<br>| D<br>|----] [-------------------|</code><br>Out is on when (A or D) and B are true.</div>
     <div class="tip"><strong>Several rungs, one coil</strong><br>Fault, Motor_Run, and Warning can be turned on by more than one rung. Any true rung turns the coil on. A high compare and a low compare on the same coil still hold between the two setpoints. Step_ bits latched with (L) stay mutually exclusive, and TON.DN moves one step.</div>
-    <div class="tip"><strong>Hysteresis (high/low)</strong><br>Turn on at one value, turn off at a different value so it doesn’t chatter:<br><code>if (AI_Run >= 60 && !Warning) Warning = true;<br>if (AI_Run >= 75) Warning = false;</code></div>
+    <div class="tip"><strong>Hysteresis (high/low)</strong><br>Turn on at one value and off at a lower value so the coil holds in between:<br><code>| AI_Run &gt;= 70 Auto_Mode Motor_Run<br>| AI_Run &lt;= 30 Motor_Run</code></div>
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
@@ -736,6 +737,24 @@ function seriesExpr(contacts) {
   return contacts.map((c) => (c.inv ? '!(' + c.text + ')' : '(' + c.text + ')')).join(' && ');
 }
 
+function atomText(c) {
+  if (!c) return '0';
+  return c.inv ? '!(' + c.text + ')' : c.text;
+}
+
+function inputExpr(head, branches) {
+  const parts = branches || [];
+  if (!head.length) {
+    if (!parts.length) return 'true';
+    return '(' + parts.map(seriesExpr).join(' || ') + ')';
+  }
+  if (!parts.length) return seriesExpr(head);
+  const first = '(' + [seriesExpr([head[0]])].concat(parts.map(seriesExpr)).join(' || ') + ')';
+  const rest = head.slice(1);
+  if (!rest.length) return first;
+  return first + ' && ' + seriesExpr(rest);
+}
+
 function isHighExpr(expr) {
   if (expr.includes('>=')) return true;
   return /(^|[^>])>(?!=)/.test(expr);
@@ -761,12 +780,18 @@ function isArtLine(line) {
 }
 
 function sealParts(head, branches, outputName) {
-  if (!branches || branches.length !== 1 || branches[0].length !== 1) return null;
-  if (branches[0][0].text !== outputName || !head.length) return null;
-  const first = seriesExpr([head[0]]);
+  if (!branches || !branches.length || !head.length) return null;
+  const other = [];
+  let seals = 0;
+  branches.forEach((branch) => {
+    if (branch.length === 1 && !branch[0].inv && branch[0].text === outputName) seals++;
+    else other.push(branch);
+  });
+  if (!seals) return null;
+  const first = [seriesExpr([head[0]])].concat(other.map(seriesExpr)).join(' || ');
   const rest = seriesExpr(head.slice(1));
   return {
-    set: rest === 'true' ? first : '(' + first + ' && ' + rest + ')',
+    set: rest === 'true' ? '(' + first + ')' : '((' + first + ') && ' + rest + ')',
     hold: rest
   };
 }
@@ -803,6 +828,26 @@ function parseLadder(text) {
   const decls = [];
   let pending = null;
 
+  function rungOutput(rung) {
+    if (!rung || !rung.contacts.length) return '';
+    return rung.contacts[rung.contacts.length - 1].text;
+  }
+  function addBranch(contacts) {
+    const last = rungs[rungs.length - 1];
+    if (!last.branches) last.branches = [];
+    last.branches.push(contacts);
+  }
+  function isOutputBranch(p) {
+    if (!p || p.contacts.length !== 1 || p.contacts[0].inv || !rungs.length) return false;
+    return p.contacts[0].text === rungOutput(rungs[rungs.length - 1]);
+  }
+  function flushPending() {
+    if (!pending) return;
+    if (isOutputBranch(pending)) addBranch(pending.contacts);
+    else rungs.push(pending);
+    pending = null;
+  }
+
   lines.forEach((line) => {
     const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?$/i.exec(line);
     if (decl) {
@@ -811,15 +856,13 @@ function parseLadder(text) {
     }
     if (isArtLine(line)) {
       if (pending && rungs.length) {
-        const last = rungs[rungs.length - 1];
-        if (!last.branches) last.branches = [];
-        last.branches.push(pending.contacts);
+        addBranch(pending.contacts);
         pending = null;
       }
       return;
     }
     if (line.startsWith('|') && !line.includes('(')) {
-      if (pending) rungs.push(pending);
+      flushPending();
       const raw = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
       const contacts = parseSeries(raw);
       pending = { kind: inferKind(contacts.length ? contacts[contacts.length - 1].text : ''), contacts: contacts };
@@ -828,11 +871,15 @@ function parseLadder(text) {
     const kind = kindFromSymbol(line);
     if (kind && pending) {
       pending.kind = kind;
+      pending.symbol = true;
       rungs.push(pending);
       pending = null;
+    } else if (kind && !pending && rungs.length && !rungs[rungs.length - 1].symbol) {
+      rungs[rungs.length - 1].kind = kind;
+      rungs[rungs.length - 1].symbol = true;
     }
   });
-  if (pending) rungs.push(pending);
+  flushPending();
 
   const groups = {};
   rungs.forEach((rung, index) => {
@@ -845,7 +892,7 @@ function parseLadder(text) {
       groups[name].preset = conds[conds.length - 1].text;
       conds = conds.slice(0, -1);
     }
-    groups[name].enables.push('(' + seriesExpr(conds) + ')');
+    groups[name].enables.push('(' + inputExpr(conds, rung.branches) + ')');
     rung.skipTimer = index !== groups[name].first;
   });
 
@@ -872,6 +919,7 @@ function parseLadder(text) {
 
   rungs.forEach((rung) => {
     rung.contacts.forEach((c) => basesIn(c.text).forEach((n) => names.push(n)));
+    (rung.branches || []).forEach((branch) => branch.forEach((c) => basesIn(c.text).forEach((n) => names.push(n))));
   });
   logic.push('_ensure(' + JSON.stringify([...new Set(names)]) + ');');
 
@@ -953,7 +1001,7 @@ function parseLadder(text) {
       else coils.push(out.text);
     }
     if (kind === 'OTE') {
-      const expr = seriesExpr(head);
+      const expr = inputExpr(head, rung.branches);
       if (out.text.startsWith('Step_')) emitStep(out, expr);
       else {
         noteOte(out.text, expr, rung);
@@ -962,7 +1010,7 @@ function parseLadder(text) {
       return;
     }
     if (kind === 'OTL' || kind === 'OTU' || kind === 'ONS') {
-      const expr = seriesExpr(head);
+      const expr = inputExpr(head, rung.branches);
       if (kind === 'OTL' && out.text.startsWith('Step_')) {
         emitStep(out, expr);
         return;
@@ -979,7 +1027,7 @@ function parseLadder(text) {
         preset = conds[conds.length - 1].text;
         conds = conds.slice(0, -1);
       }
-      const expr = seriesExpr(conds);
+      const expr = inputExpr(conds, rung.branches);
       const fn = kind === 'CTU' ? '_ctu' : (kind === 'CTD' ? '_ctd' : '_res');
       if (kind === 'RES') logic.push('_res(' + jsName(out.text) + ', ' + expr + ');');
       else logic.push(fn + '(' + jsName(out.text) + ', ' + expr + ', ' + preset + ');');
@@ -989,8 +1037,8 @@ function parseLadder(text) {
     if (kind === 'MOV') {
       const src = head.length ? head[head.length - 1] : { text: '0', inv: false };
       const conds = head.slice(0, -1);
-      logic.push('_mov(' + jsName(out.text) + ', ' + src.text + ', ' + seriesExpr(conds) + ');');
-      st.push('IF ' + seriesExpr(conds) + ' THEN ' + out.text + ' := ' + src.text + '; END_IF;');
+      logic.push('_mov(' + jsName(out.text) + ', ' + atomText(src) + ', ' + inputExpr(conds, rung.branches) + ');');
+      st.push('IF ' + inputExpr(conds, rung.branches) + ' THEN ' + out.text + ' := ' + atomText(src) + '; END_IF;');
       return;
     }
     if (['ADD', 'SUB', 'MUL', 'DIV'].includes(kind)) {
@@ -998,7 +1046,7 @@ function parseLadder(text) {
       const a = head.length >= 2 ? head[head.length - 2] : { text: '0' };
       const conds = head.slice(0, Math.max(0, head.length - 2));
       const fn = kind === 'ADD' ? '_add' : (kind === 'SUB' ? '_sub' : (kind === 'MUL' ? '_mul' : '_div'));
-      logic.push(fn + '(' + jsName(out.text) + ', ' + a.text + ', ' + b.text + ', ' + seriesExpr(conds) + ');');
+      logic.push(fn + '(' + jsName(out.text) + ', ' + atomText(a) + ', ' + atomText(b) + ', ' + inputExpr(conds, rung.branches) + ');');
       st.push(out.text + ' := ' + a.text + ' ' + kind + ' ' + b.text + ';');
     }
   });
