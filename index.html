@@ -76,6 +76,10 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 .status { font-size: 12px; color: #aaa; margin-top: 6px; }
 .scan { color: #ff6b35; font-weight: bold; }
 #error { color: #f44336; font-size: 12px; margin-top: 4px; }
+.wizard-status { color: #b7f5c8; font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+.wizard-form { display: grid; grid-template-columns: 150px 1fr; gap: 6px 8px; align-items: center; font-size: 13px; margin-top: 8px; }
+.wizard-form input, .wizard-form select, #wizardText { width: 100%; box-sizing: border-box; background: #0f1116; color: #e0e0e0; border: 1px solid #444; border-radius: 4px; padding: 6px; font: inherit; }
+#wizardText { height: 72px; margin: 6px 0; resize: vertical; }
 .tag-label { font-weight: 700; color: #333; }
 
 .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); }
@@ -240,6 +244,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     </textarea>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
     <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
+    <button class="btn btn-info" onclick="openWizard()">Ladder Wizard</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
     <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
     <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
@@ -258,6 +263,40 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 
 <h1>PLC Sim</h1>
 <div class="subtitle">v0.43 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
+
+<div id="wizardModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeWizard()">&times;</span>
+    <h3>Ladder Wizard</h3>
+    <p>Describe the logic in plain words. The wizard asks the AI for ASCII ladder, then loads it.</p>
+    <textarea id="wizardText" placeholder="septic pump, start when level &gt;= 70, stop at &lt;= 30, ESD and HOA OFF stop the pump, warning light when running"></textarea>
+    <button class="btn btn-start" type="button" onclick="runWizard(false)">Build ladder</button>
+    <h3 style="margin-top:16px;">Or answer a few questions</h3>
+    <div class="wizard-form">
+      <span>Start at or above</span><input id="wizStart" type="number" min="0" max="100" value="70">
+      <span>Stop at or below</span><input id="wizStop" type="number" min="0" max="100" value="30">
+      <span>Level tag</span>
+      <select id="wizLevel">
+        <option value="AI_Run">AI_Run</option>
+        <option value="AI_1">AI_1</option>
+        <option value="AI_2">AI_2</option>
+        <option value="AI_3">AI_3</option>
+      </select>
+      <span>Only run in Auto</span><input id="wizAuto" type="checkbox">
+      <span>Seal in Start_PB</span><input id="wizSeal" type="checkbox">
+      <span>Warning</span>
+      <select id="wizWarn">
+        <option value="none">No warning</option>
+        <option value="run">On while running</option>
+        <option value="rise">Rising through a level</option>
+      </select>
+      <span>Rising level</span><input id="wizRise" type="number" min="0" max="100" value="60">
+    </div>
+    <p class="tip">Off, ESD, and Fault always stop Motor_Run and any warning.</p>
+    <button class="btn btn-neutral" type="button" onclick="runWizard(true)">Build from questions</button>
+    <div id="wizardStatus" class="wizard-status"></div>
+  </div>
+</div>
 
 <div id="cheatModal" class="modal">
   <div class="modal-content">
@@ -1366,6 +1405,255 @@ function popOutPanel() {
   updatePanel();
 }
 
+const WIZARD_TAGS = {
+  Start_PB: 1, Stop_PB: 1, Enable_SW: 1, EStop: 1, EStop_Latched: 1,
+  Motor_Run: 1, Run_Lamp: 1, Fault: 1, Warning: 1, Motor_Stop: 1,
+  AI_1: 1, AI_2: 1, AI_3: 1, AI_Run: 1, Rise_Edge: 1, AI_Run_WasHigh: 1,
+  Hand_Mode: 1, Off_Mode: 1, Auto_Mode: 1, Remote: 1, Cycle_Enable: 1, TON_1: 1,
+  DI_1: 1, DI_2: 1, DI_3: 1, DI_4: 1, DI_5: 1, DI_6: 1, DI_7: 1, DI_8: 1,
+  DO_1: 1, DO_2: 1, DO_3: 1, DO_4: 1, DO_5: 1, DO_6: 1, DO_7: 1, DO_8: 1
+};
+
+function openWizard() {
+  document.getElementById('wizardModal').style.display = 'block';
+}
+function closeWizard() {
+  document.getElementById('wizardModal').style.display = 'none';
+}
+function clampNum(value, fallback) {
+  const n = parseInt(value, 10);
+  if (isNaN(n)) return fallback;
+  if (n < 0) return 0;
+  if (n > 100) return 100;
+  return n;
+}
+function defaultSpec() {
+  return {
+    level: 'AI_Run', coil: 'Motor_Run', start: 70, stop: 30,
+    autoOnly: false, sealStart: false, warning: 'none', rise: 60,
+    runLamp: false, label: 'motor'
+  };
+}
+function specFromForm() {
+  const spec = defaultSpec();
+  spec.level = document.getElementById('wizLevel').value || 'AI_Run';
+  spec.start = clampNum(document.getElementById('wizStart').value, 70);
+  spec.stop = clampNum(document.getElementById('wizStop').value, 30);
+  spec.autoOnly = !!document.getElementById('wizAuto').checked;
+  spec.sealStart = !!document.getElementById('wizSeal').checked;
+  spec.warning = document.getElementById('wizWarn').value || 'none';
+  spec.rise = clampNum(document.getElementById('wizRise').value, 60);
+  return spec;
+}
+function specFromText(text) {
+  const spec = defaultSpec();
+  const t = String(text || '').toLowerCase();
+  if (/\bai[_\s-]?1\b/.test(t)) spec.level = 'AI_1';
+  else if (/\bai[_\s-]?2\b/.test(t)) spec.level = 'AI_2';
+  else if (/\bai[_\s-]?3\b/.test(t)) spec.level = 'AI_3';
+  if (/\bpump\b/.test(t)) spec.label = 'pump';
+  const start = t.match(/\bon at\s*(\d+)/) || t.match(/>=\s*(\d+)/) || t.match(/\bstart(?:s|ing)?(?:\s+when|\s+at)?(?:\s+level)?(?:\s*>=)?\s*(\d+)/);
+  const stop = t.match(/\boff at\s*(\d+)/) || t.match(/<=\s*(\d+)/) || t.match(/\bstop(?:s|ping)? at(?:\s+or below)?(?:\s+level)?(?:\s*<=)?\s*(\d+)/);
+  if (start) spec.start = clampNum(start[1], 70);
+  if (stop) spec.stop = clampNum(stop[1], 30);
+  if (/only in auto|auto mode|in automatic|when auto|hoa in auto/.test(t)) spec.autoOnly = true;
+  if (/start[_\s-]?pb|start button|seal-in|seal in/.test(t)) spec.sealStart = true;
+  if (/no warning/.test(t)) spec.warning = 'none';
+  else if (/warning/.test(t) && /ris/.test(t)) spec.warning = 'rise';
+  else if (/warning/.test(t)) spec.warning = 'run';
+  const riseAt = t.match(/ris\w*(?:\s+through|\s+at)?\s*(\d+)/);
+  if (riseAt) spec.rise = clampNum(riseAt[1], 60);
+  if (/run lamp|run light/.test(t)) spec.runLamp = true;
+  return spec;
+}
+function fillForm(spec) {
+  document.getElementById('wizLevel').value = spec.level;
+  document.getElementById('wizStart').value = spec.start;
+  document.getElementById('wizStop').value = spec.stop;
+  document.getElementById('wizAuto').checked = !!spec.autoOnly;
+  document.getElementById('wizSeal').checked = !!spec.sealStart;
+  document.getElementById('wizWarn').value = spec.warning;
+  document.getElementById('wizRise').value = spec.rise;
+}
+function specSentence(spec) {
+  let text = spec.coil + ' on when ' + spec.level + ' >= ' + spec.start + ', off at <= ' + spec.stop + '. Stop on Off_Mode, EStop_Latched, and Fault.';
+  if (spec.autoOnly) text += ' Run only in Auto_Mode.';
+  if (spec.sealStart) text += ' Seal in on Start_PB while Stop_PB and Enable_SW are true.';
+  if (spec.warning === 'run') text += ' Warning light while ' + spec.coil + ' is on.';
+  if (spec.warning === 'rise') text += ' Warning on a rising pass through ' + spec.rise + '.';
+  if (spec.runLamp) text += ' Run_Lamp follows ' + spec.coil + '.';
+  return text;
+}
+function explainSpec(spec) {
+  const name = spec.label === 'pump' ? 'The pump runs on Motor_Run.' : 'Motor_Run';
+  const lines = [name + ' turns on when ' + spec.level + ' reaches ' + spec.start + ' and turns off at ' + spec.stop + '.'];
+  if (spec.autoOnly) lines.push('It starts only in Auto.');
+  if (spec.sealStart) lines.push('Start_PB seals in while Stop_PB and Enable_SW stay true.');
+  lines.push('Off, ESD, and Fault unlatch ' + spec.coil + '.');
+  if (spec.warning === 'run') lines.push('Warning follows ' + spec.coil + ' and drops on those same stops.');
+  if (spec.warning === 'rise') lines.push('Warning turns on after ' + spec.level + ' rises through ' + spec.rise + ' and drops on those same stops.');
+  if (spec.runLamp) lines.push('Run_Lamp follows ' + spec.coil + '.');
+  return lines.join(' ');
+}
+function wizardRung(tags, symbol) {
+  return '| ' + tags + '\n' + symbol + '\n';
+}
+function wizardPerms(spec) {
+  const parts = [];
+  if (spec.autoOnly) parts.push('Auto_Mode');
+  parts.push('!Off_Mode', '!EStop_Latched', '!Fault');
+  return parts.join('  ');
+}
+function buildLadder(spec) {
+  const lines = [];
+  const perms = wizardPerms(spec);
+  lines.push('// Pure ladder only');
+  lines.push('// ' + spec.coil + ' on at ' + spec.level + ' >= ' + spec.start + ', off at <= ' + spec.stop);
+  lines.push('// Off_Mode, EStop_Latched, and Fault stop ' + spec.coil);
+  lines.push('');
+  if (spec.sealStart) {
+    lines.push(wizardRung('Start_PB  Stop_PB  Enable_SW  ' + perms + '  ' + spec.coil, '|----( )-----|'));
+    lines.push('| ' + spec.coil);
+    lines.push('');
+  }
+  lines.push(wizardRung(spec.level + ' >= ' + spec.start + '  ' + perms + '  ' + spec.coil, '|----( )-----|'));
+  lines.push(wizardRung(spec.level + ' <= ' + spec.stop + '  ' + spec.coil, '|----( )-----|'));
+  lines.push(wizardRung('Off_Mode  ' + spec.coil, '|----(U)-----|'));
+  lines.push(wizardRung('EStop_Latched  ' + spec.coil, '|----(U)-----|'));
+  lines.push(wizardRung('Fault  ' + spec.coil, '|----(U)-----|'));
+  if (spec.autoOnly) lines.push(wizardRung('!Auto_Mode  ' + spec.coil, '|----(U)-----|'));
+  if (spec.warning === 'run') {
+    lines.push(wizardRung(spec.coil + '  ' + perms + '  Warning', '|----( )-----|'));
+    lines.push(wizardRung('Off_Mode  Warning', '|----(U)-----|'));
+    lines.push(wizardRung('EStop_Latched  Warning', '|----(U)-----|'));
+    lines.push(wizardRung('Fault  Warning', '|----(U)-----|'));
+  } else if (spec.warning === 'rise') {
+    lines.push(wizardRung(spec.level + ' >= ' + spec.rise + '  !AI_Run_WasHigh  ' + perms + '  Rise_Edge', '|----( )-----|'));
+    lines.push(wizardRung('Rise_Edge  ' + perms + '  TON_1', '|----(TON)-----|'));
+    lines.push(wizardRung('TON_1.TT  ' + perms + '  Warning', '|----( )-----|'));
+    lines.push(wizardRung('Off_Mode  Warning', '|----(U)-----|'));
+    lines.push(wizardRung('EStop_Latched  Warning', '|----(U)-----|'));
+    lines.push(wizardRung('Fault  Warning', '|----(U)-----|'));
+    lines.push(wizardRung('EStop_Latched  TON_1', '|----(RES)-----|'));
+    lines.push(wizardRung(spec.level + ' >= ' + spec.rise + '  AI_Run_WasHigh', '|----( )-----|'));
+  }
+  if (spec.runLamp) lines.push(wizardRung(spec.coil + '  Run_Lamp', '|----( )-----|'));
+  return lines.join('\n');
+}
+function cleanLadder(text) {
+  let raw = String(text || '').replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, '').trim();
+  const start = raw.indexOf('//');
+  const bar = raw.indexOf('|');
+  const cut = start >= 0 && (bar < 0 || start < bar) ? start : bar;
+  if (cut > 0) raw = raw.slice(cut);
+  return raw.trim();
+}
+function tagsInLadder(text) {
+  const found = [];
+  text.split('\n').forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|') || trimmed.indexOf('----') >= 0 || trimmed.indexOf('(') >= 0) return;
+    trimmed.replace(/\|/g, ' ').trim().split(/\s+/).forEach((tok) => {
+      const base = tok.replace(/^!/, '').split(/[.<>=]/)[0];
+      if (base && /[A-Za-z_]/.test(base)) found.push(base);
+    });
+  });
+  return found;
+}
+function allowedFor(spec) {
+  const names = {
+    Motor_Run: 1, Off_Mode: 1, EStop_Latched: 1, Fault: 1
+  };
+  names[spec.level] = 1;
+  if (spec.autoOnly) names.Auto_Mode = 1;
+  if (spec.sealStart) {
+    names.Start_PB = 1;
+    names.Stop_PB = 1;
+    names.Enable_SW = 1;
+  }
+  if (spec.warning !== 'none') names.Warning = 1;
+  if (spec.warning === 'rise') {
+    names.Rise_Edge = 1;
+    names.AI_Run_WasHigh = 1;
+    names.TON_1 = 1;
+  }
+  if (spec.runLamp) names.Run_Lamp = 1;
+  return names;
+}
+function ladderOk(text, spec) {
+  const clean = cleanLadder(text);
+  if (!clean || clean.indexOf('|') < 0) return false;
+  if (/:=|END_IF/i.test(clean)) return false;
+  if (clean.indexOf(String(spec.start)) < 0 || clean.indexOf(String(spec.stop)) < 0) return false;
+  if (clean.indexOf(spec.level) < 0 || clean.indexOf('Motor_Run') < 0) return false;
+  if (clean.indexOf('Off_Mode') < 0 || clean.indexOf('EStop_Latched') < 0 || clean.indexOf('Fault') < 0) return false;
+  const tags = tagsInLadder(clean);
+  const allow = allowedFor(spec);
+  if (!tags.length || tags.some((name) => !WIZARD_TAGS[name] || !allow[name])) return false;
+  const hasWarning = tags.indexOf('Warning') >= 0;
+  if (spec.warning === 'none' && hasWarning) return false;
+  if (spec.warning !== 'none' && !hasWarning) return false;
+  try {
+    const logic = parseLadder(clean);
+    if (!logic || logic.indexOf('Motor_Run') < 0 || logic.indexOf('Off_Mode') < 0) return false;
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+async function askLadderAI(description) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const res = await fetch('/api/ladder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: description }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error('ai');
+    const data = await res.json();
+    if (!data || !data.ladder) throw new Error('ai');
+    return data.ladder;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function showWizardResult(spec, fromForm) {
+  const note = explainSpec(spec);
+  const extra = fromForm ? ' The question form wrote this ladder.' : '';
+  document.getElementById('wizardStatus').textContent = 'Ladder loaded and running.\n' + note + extra;
+  document.getElementById('wizardModal').style.display = 'block';
+}
+async function runWizard(fromForm) {
+  const status = document.getElementById('wizardStatus');
+  const typed = document.getElementById('wizardText').value.trim();
+  const spec = fromForm || !typed ? specFromForm() : specFromText(typed);
+  if (!fromForm) fillForm(spec);
+  status.textContent = 'Building ladder...';
+  document.getElementById('wizardModal').style.display = 'block';
+  const description = fromForm || !typed ? specSentence(spec) : typed;
+  let ladder = null;
+  let usedForm = true;
+  try {
+    const ai = cleanLadder(await askLadderAI(description));
+    if (ladderOk(ai, spec)) {
+      ladder = ai;
+      usedForm = false;
+    }
+  } catch (e) {}
+  if (!ladder) ladder = buildLadder(spec);
+  document.getElementById('ladderEditor').value = ladder;
+  updatePLC();
+  const err = document.getElementById('error').textContent || '';
+  if (/Logic error|Update error/.test(err) && !usedForm) {
+    document.getElementById('ladderEditor').value = buildLadder(spec);
+    updatePLC();
+    usedForm = true;
+  }
+  showWizardResult(spec, usedForm);
+}
+
 function openCheat() {
   const w = window.open('', 'PLC_CheatSheet', 'width=720,height=780,resizable=yes');
   if (w) {
@@ -1381,8 +1669,8 @@ function closeCheat() {
   document.getElementById('cheatModal').style.display = 'none';
 }
 window.onclick = function(event) {
-  const modal = document.getElementById('cheatModal');
-  if (event.target == modal) modal.style.display = 'none';
+  if (event.target == document.getElementById('cheatModal')) closeCheat();
+  if (event.target == document.getElementById('wizardModal')) closeWizard();
 }
 
 function getSaved() {
