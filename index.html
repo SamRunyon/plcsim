@@ -89,7 +89,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.40 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+<div class="subtitle">v0.40 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -217,7 +217,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     </textarea>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
-    <button class="btn btn-info" onclick="openCheat()">Cheat Sheet</button>
+    <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
     <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
     <button class="btn btn-neutral" onclick="loadLadder()">Load</button>
     <button class="btn btn-neutral" onclick="deleteLadder()">Delete</button>
@@ -235,7 +235,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 <div id="cheatModal" class="modal">
   <div class="modal-content">
     <span class="close" onclick="closeCheat()">&times;</span>
-    <h3>Ladder Symbol Cheat Sheet</h3>
+    <h3>Ladder Symbols / How to use</h3>
     <table>
       <tr><th>Symbol</th><th>Name</th><th>Does this</th></tr>
       <tr><td>] [</td><td>Normally-open (XIC)</td><td>True when the tag is ON</td></tr>
@@ -1125,7 +1125,7 @@ function openMonitor() {
 function openCheat() {
   const w = window.open('', 'PLC_CheatSheet', 'width=720,height=780,resizable=yes');
   if (w) {
-    w.document.title = 'Ladder Cheat Sheet';
+    w.document.title = 'Ladder Symbols / How to use';
     w.document.body.style.background = '#22252b';
     w.document.body.style.color = '#e0e0e0';
     w.document.body.style.fontFamily = 'Segoe UI, system-ui, sans-serif';
