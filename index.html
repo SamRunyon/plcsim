@@ -230,7 +230,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </div>
 
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.40 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
+<div class="subtitle">v0.41 • You write the logic • Ladder Symbols / How to use • ScadaToolbox</div>
 
 <div id="cheatModal" class="modal">
   <div class="modal-content">
@@ -260,8 +260,8 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     </table>
 
     <h3>Beginner Tips</h3>
-    <div class="tip"><strong>Seal-in circuit</strong><br>Use the output tag as a contact on the same rung so it stays on after the start button is released:<br><code>| Start_PB  Motor_Run<br>|----] [----] [--------( )-----|</code></div>
-    <div class="tip"><strong>Stop button is normally-closed</strong><br>A stop pushbutton is usually ]/[ so the motor runs when the button is not pressed.</div>
+    <div class="tip"><strong>Seal-in circuit</strong><br>A following line that names only the coil ORs that contact around the first contact:<br><code>| Start_PB Stop_PB Enable_SW Auto_Mode Motor_Run<br>| Motor_Run</code><br>That stays on after Start_PB is released while Stop_PB, Enable_SW, and Auto_Mode stay true. Stop_PB is true when the stop button is released.</div>
+    <div class="tip"><strong>Several rungs, one coil</strong><br>Fault, Motor_Run, and Warning can be turned on by more than one rung. Any true rung turns the coil on. A high compare and a low compare on the same coil still hold between the two setpoints. Step_ bits latched with (L) stay mutually exclusive, and TON.DN moves one step.</div>
     <div class="tip"><strong>Hysteresis (high/low)</strong><br>Turn on at one value, turn off at a different value so it doesn’t chatter:<br><code>if (AI_Run >= 60 && !Warning) Warning = true;<br>if (AI_Run >= 75) Warning = false;</code></div>
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
@@ -432,6 +432,12 @@ function _writeBool(name, on) {
 }
 
 function _ote(name, enable) { _writeBool(name, enable); }
+function _seal(name, set, hold) { tags[name] = !!((set || tags[name]) && hold); }
+function _hystMem(name, high, low) {
+  if (tags[name] === undefined) tags[name] = false;
+  if (high) tags[name] = true;
+  else if (low) tags[name] = false;
+}
 function _otl(name, enable) { if (enable) _writeBool(name, true); }
 function _otu(name, enable) { if (enable) _writeBool(name, false); }
 
@@ -749,6 +755,22 @@ function kindFromSymbol(line) {
   return word;
 }
 
+function isArtLine(line) {
+  if (!line.startsWith('|') || line.includes('(')) return false;
+  return line.includes('----');
+}
+
+function sealParts(head, branches, outputName) {
+  if (!branches || branches.length !== 1 || branches[0].length !== 1) return null;
+  if (branches[0][0].text !== outputName || !head.length) return null;
+  const first = seriesExpr([head[0]]);
+  const rest = seriesExpr(head.slice(1));
+  return {
+    set: rest === 'true' ? first : '(' + first + ' && ' + rest + ')',
+    hold: rest
+  };
+}
+
 function inferKind(token) {
   if (/^TON(_\d+)?$/i.test(token)) return 'TON';
   if (/^TOF(_\d+)?$/i.test(token)) return 'TOF';
@@ -785,6 +807,15 @@ function parseLadder(text) {
     const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?$/i.exec(line);
     if (decl) {
       decls.push({ type: decl[1].toUpperCase(), name: decl[2], len: decl[3] ? Number(decl[3]) : 0 });
+      return;
+    }
+    if (isArtLine(line)) {
+      if (pending && rungs.length) {
+        const last = rungs[rungs.length - 1];
+        if (!last.branches) last.branches = [];
+        last.branches.push(pending.contacts);
+        pending = null;
+      }
       return;
     }
     if (line.startsWith('|') && !line.includes('(')) {
@@ -844,7 +875,64 @@ function parseLadder(text) {
   });
   logic.push('_ensure(' + JSON.stringify([...new Set(names)]) + ');');
 
-  rungs.forEach((rung) => {
+  const pendingOte = {};
+  function noteOte(name, expr, rung) {
+    const group = pendingOte[name] || (pendingOte[name] = { levels: [], seals: [], high: null, low: null });
+    const head = rung.contacts.slice(0, -1);
+    const seal = sealParts(head, rung.branches, name);
+    const shape = coilShape[name];
+    if (seal) group.seals.push(seal);
+    else if (shape && shape.high && shape.low && isHighExpr(expr) && !isLowExpr(expr)) group.high = expr;
+    else if (shape && shape.high && shape.low && isLowExpr(expr) && !isHighExpr(expr)) group.low = expr;
+    else group.levels.push(expr);
+  }
+  function emitStep(out, expr) {
+    const dones = [];
+    const re = /([A-Za-z_]\w*)\.DN/g;
+    let found;
+    while ((found = re.exec(expr))) dones.push(found[1]);
+    logic.push('_step(' + jsName(out.text) + ', ' + expr + ', ' + JSON.stringify([...new Set(dones)]) + ');');
+    st.push(out.text + ' step := ' + expr + ';');
+  }
+  function flushCoil(name) {
+    const group = pendingOte[name];
+    if (!group || group.done) return;
+    group.done = true;
+    const parts = [];
+    group.seals.forEach((seal, index) => {
+      const key = '__seal_' + name + (group.seals.length > 1 ? '_' + index : '');
+      logic.push('_seal(' + jsName(key) + ', ' + seal.set + ', ' + seal.hold + ');');
+      st.push(name + ' seal set ' + seal.set + ' hold ' + seal.hold + ';');
+      parts.push(key);
+    });
+    const shared = group.seals.length || group.levels.length;
+    if (group.high && group.low && shared) {
+      const key = '__hyst_' + name;
+      logic.push('_hystMem(' + jsName(key) + ', ' + group.high + ', ' + group.low + ');');
+      parts.push(key);
+    } else if (group.high && group.low) {
+      logic.push('_hystSet(' + jsName(name) + ', ' + group.high + ');');
+      logic.push('_hystClr(' + jsName(name) + ', ' + group.low + ');');
+      st.push(name + ' hyst ' + group.high + ' / ' + group.low + ';');
+      return;
+    }
+    group.levels.forEach((expr) => parts.push('(' + expr + ')'));
+    if (!parts.length) return;
+    if (group.seals.length || (group.high && group.low)) {
+      logic.push('_writeBool(' + jsName(name) + ', ' + parts.join(' || ') + ');');
+    } else {
+      logic.push('_ote(' + jsName(name) + ', ' + group.levels.join(' || ') + ');');
+    }
+    st.push(name + ' := ' + parts.join(' OR ') + ';');
+  }
+  const lastOteAt = {};
+  rungs.forEach((rung, index) => {
+    if (rung.kind !== 'OTE' || !rung.contacts.length) return;
+    const name = rung.contacts[rung.contacts.length - 1].text;
+    if (!name.startsWith('Step_')) lastOteAt[name] = index;
+  });
+
+  rungs.forEach((rung, index) => {
     if (!rung.contacts.length) return;
     const kind = rung.kind;
     if (['TON', 'TOF', 'RTO'].includes(kind)) {
@@ -866,29 +954,19 @@ function parseLadder(text) {
     }
     if (kind === 'OTE') {
       const expr = seriesExpr(head);
-      if (out.text.startsWith('Step_')) {
-        const dones = [];
-        const re = /([A-Za-z_]\w*)\.DN/g;
-        let m;
-        while ((m = re.exec(expr))) dones.push(m[1]);
-        logic.push('_step(' + jsName(out.text) + ', ' + expr + ', ' + JSON.stringify([...new Set(dones)]) + ');');
-        st.push(out.text + ' step := ' + expr + ';');
-      } else if (coilShape[out.text] && coilShape[out.text].high && coilShape[out.text].low) {
-        if (isHighExpr(expr)) {
-          logic.push('_hystSet(' + jsName(out.text) + ', ' + expr + ');');
-          st.push('IF ' + expr + ' THEN ' + out.text + ' := TRUE; END_IF;');
-        } else {
-          logic.push('_hystClr(' + jsName(out.text) + ', ' + expr + ');');
-          st.push('IF ' + expr + ' THEN ' + out.text + ' := FALSE; END_IF;');
-        }
-      } else {
-        logic.push('_ote(' + jsName(out.text) + ', ' + expr + ');');
-        st.push(out.text + ' := ' + expr + ';');
+      if (out.text.startsWith('Step_')) emitStep(out, expr);
+      else {
+        noteOte(out.text, expr, rung);
+        if (lastOteAt[out.text] === index) flushCoil(out.text);
       }
       return;
     }
     if (kind === 'OTL' || kind === 'OTU' || kind === 'ONS') {
       const expr = seriesExpr(head);
+      if (kind === 'OTL' && out.text.startsWith('Step_')) {
+        emitStep(out, expr);
+        return;
+      }
       const fn = kind === 'OTL' ? '_otl' : (kind === 'OTU' ? '_otu' : '_ons');
       logic.push(fn + '(' + jsName(out.text) + ', ' + expr + ');');
       st.push(out.text + ' ' + kind + ' ' + expr + ';');
@@ -1102,6 +1180,9 @@ function updatePLC() {
   });
   oldSteps.forEach((name) => {
     if (ladderSteps.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
+  });
+  Object.keys(tags).forEach((key) => {
+    if (key.startsWith('__seal_') || key.startsWith('__hyst_')) delete tags[key];
   });
   try {
     logicFn = function() { with (tags) { eval(currentLogic); } };
