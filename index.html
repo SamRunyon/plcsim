@@ -7,7 +7,17 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; text-align: center; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; text-align: center; }
-.instr-status { background: #111; color: #d7ffd7; font-family: Consolas, monospace; font-size: 10px; white-space: pre; padding: 6px; border-radius: 6px; margin-top: 6px; max-height: 88px; overflow: auto; }
+.instr-status { background: #111; color: #d7ffd7; font-family: Consolas, monospace; font-size: 11px; padding: 6px; border-radius: 6px; margin-top: 6px; max-height: 180px; overflow: auto; }
+.lamp-block { background: #ddd; border-radius: 6px; padding: 6px 8px 4px; margin-bottom: 8px; }
+.lamp-title { font-size: 10px; font-weight: 700; text-align: center; letter-spacing: 0.04em; color: #333; }
+.bit-caption { font-size: 9px; font-weight: 700; color: #666; margin-top: 1px; }
+.bit-caption.on { color: #1b7a32; }
+.step-now { text-align: center; font-family: Consolas, monospace; font-size: 12px; font-weight: 700; color: #222; min-height: 16px; }
+.instr-table { width: 100%; border-collapse: collapse; }
+.instr-table th, .instr-table td { padding: 2px 4px; text-align: center; border-bottom: 1px solid #333; }
+.instr-table th:first-child, .instr-table td:first-child { text-align: left; }
+.instr-table .bit-on { color: #7dff7d; font-weight: 700; }
+.instr-table tr.hot td { background: #243024; }
 .layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
@@ -79,7 +89,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.39 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+<div class="subtitle">v0.40 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -89,15 +99,22 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
         <div class="indicator"><span class="tag-label">Start_PB</span><br>
           <button class="pb start" onmousedown="setTag('Start_PB', true)" onmouseup="setTag('Start_PB', false)" ontouchstart="setTag('Start_PB', true)" ontouchend="setTag('Start_PB', false)">START</button>
           <div class="light green" id="light_Start"></div>
+          <div class="bit-caption" id="cap_Start">OFF</div>
         </div>
         <div class="indicator"><span class="tag-label">Stop_PB</span> (NC)<br>
           <button class="pb stop" onmousedown="setTag('Stop_PB', false)" onmouseup="setTag('Stop_PB', true)" ontouchstart="setTag('Stop_PB', false)" ontouchend="setTag('Stop_PB', true)">STOP</button>
           <div class="light red" id="light_Stop"></div>
+          <div class="bit-caption" id="cap_Stop">OFF</div>
         </div>
-        <div class="indicator"><span class="tag-label">Warning</span><br><div class="light yellow" id="light_Warning"></div></div>
-        <div class="indicator"><span class="tag-label">Motor_Run</span><br><div class="light green" id="light_Running"></div></div>
-        <div class="indicator"><span class="tag-label">Fault</span><br><div class="light red" id="light_Fault"></div></div>
-        <div class="indicator"><span class="tag-label">Power</span><br><div class="light blue on"></div></div>
+      </div>
+      <div class="lamp-block">
+        <div class="lamp-title">LADDER COILS</div>
+        <div class="top-lights" id="coilLights"></div>
+      </div>
+      <div class="lamp-block">
+        <div class="lamp-title">STEP BITS</div>
+        <div class="top-lights" id="stepLights"></div>
+        <div class="step-now" id="stepNow">No step bit is on</div>
       </div>
       <div class="selectors">
         <div class="selector">
@@ -120,6 +137,11 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
           <div class="knob on" id="knob_Cycle_Enable" onclick="toggleTag('Cycle_Enable')"></div>
           <div class="mode-status on" id="status_Cycle_Enable">ON</div>
         </div>
+        <div class="selector">
+          <span class="tag-label">EStop_Latched</span><br>
+          <div class="light red" id="light_EStop_Latched"></div>
+          <div class="bit-caption" id="cap_EStop_Latched">OFF</div>
+        </div>
         <div class="estop" onclick="estop()"><span class="tag-label">ESD</span></div>
         <button class="reset-btn" onclick="esdReset()"><span class="tag-label">ESD_Reset</span><br>RESET</button>
       </div>
@@ -139,6 +161,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
           Preset: <input type="number" id="timerPreset" value="10000" min="100" max="60000" step="100" style="width:70px;" onchange="setTimerPreset(this.value)"> ms<br>
           <span id="timerStatus">Idle</span> &nbsp; ACC: <strong id="timerAcc">0</strong> ms
         </div>
+        <h3 style="margin-top:8px;">TIMERS AND COUNTERS</h3>
         <div class="instr-status" id="instrStatus">No timers or counters yet</div>
       </div>
       <div class="io-grid">
@@ -244,7 +267,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
     <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. Tags you use are created for you.</div>
-    <div class="tip"><strong>Sequence (one timer)</strong><br>Step bits latch, and only one Step_ bit is on. TON_1.DN advances one step and the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Step_Red                            TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Green                          TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Yellow                         TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Red    TON_1.DN                Step_Green<br>|----] [----] [-----------------------( )-----|<br>| Step_Green  TON_1.DN                Step_Yellow<br>|----] [----] [-----------------------( )-----|<br>| Step_Yellow TON_1.DN                Step_Red<br>|----] [----] [-----------------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
+    <div class="tip"><strong>Sequence (one timer)</strong><br>Step bits latch, and only one Step_ bit is on. The STEP BITS lamps and the coil lamps use these tag names. TON_1.DN advances one step and the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Step_Red                            TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Green                          TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Yellow                         TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Red    TON_1.DN                Step_Green<br>|----] [----] [-----------------------( )-----|<br>| Step_Green  TON_1.DN                Step_Yellow<br>|----] [----] [-----------------------( )-----|<br>| Step_Yellow TON_1.DN                Step_Red<br>|----] [----] [-----------------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
     <div class="tip"><strong>Math</strong><br><code>| AI_1 AI_2 Total<br>|----] [----] [----(ADD)-----|</code><br><code>| 25 Speed<br>|----] [--------(MOV)-----|</code></div>
   </div>
 </div>
@@ -264,6 +287,9 @@ let hoaState = 1;
 let currentLogic = '';
 let lastST = '';
 let currentLadderText = '';
+let ladderCoils = [];
+let ladderSteps = [];
+let ladderWrites = [];
 
 function initTags() {
   tags.Start_PB = false;
@@ -560,20 +586,107 @@ function _mul(dest, a, b, enable) { if (enable) _store(dest, _num(a) * _num(b));
 function _div(dest, a, b, enable) { if (enable) _store(dest, _num(b) === 0 ? 0 : _num(a) / _num(b)); }
 function _mov(dest, src, enable) { if (enable) _store(dest, src); }
 
+function setLamp(name, on) {
+  const el = document.getElementById('light_' + name);
+  if (el) el.classList.toggle('on', !!on);
+  const cap = document.getElementById('cap_' + name);
+  if (cap) {
+    cap.textContent = on ? 'ON' : 'OFF';
+    cap.classList.toggle('on', !!on);
+  }
+}
+
+let stepLightKey = '';
+let coilLightKey = '';
+function stepColor(name) {
+  if (/Red$/i.test(name)) return 'red';
+  if (/Green$/i.test(name)) return 'green';
+  if (/Yellow$/i.test(name)) return 'yellow';
+  return 'blue';
+}
+function coilColor(name) {
+  if (/Fault|Stop|EStop/i.test(name)) return 'red';
+  if (/Warn|Yellow/i.test(name)) return 'yellow';
+  if (/Edge/i.test(name)) return 'blue';
+  return 'green';
+}
+function lampHtml(name, color) {
+  const safe = name.replace(/[^\w]/g, '');
+  return '<div class="indicator"><span class="tag-label">' + safe + '</span><br><div class="light ' + color + '" id="light_' + safe + '"></div><div class="bit-caption" id="cap_' + safe + '">OFF</div></div>';
+}
+function updateStepLights() {
+  const order = { Step_Red: 0, Step_Green: 1, Step_Yellow: 2 };
+  const names = ladderSteps.slice().sort((a, b) => {
+    const ao = order[a] ?? 9;
+    const bo = order[b] ?? 9;
+    if (ao !== bo) return ao - bo;
+    return a.localeCompare(b);
+  });
+  const row = document.getElementById('stepLights');
+  const key = names.join(',');
+  if (row && key !== stepLightKey) {
+    stepLightKey = key;
+    row.innerHTML = names.map((name) => lampHtml(name, stepColor(name))).join('');
+  }
+  names.forEach((name) => setLamp(name, !!tags[name]));
+  const now = document.getElementById('stepNow');
+  if (now) {
+    const active = names.filter((name) => tags[name]);
+    now.textContent = active.length ? active.join('   ') : 'No Step_ bits in this ladder';
+  }
+}
+function updateCoilLights() {
+  const names = ladderCoils.slice();
+  const row = document.getElementById('coilLights');
+  const key = names.join(',');
+  if (row && key !== coilLightKey) {
+    coilLightKey = key;
+    row.innerHTML = names.map((name) => lampHtml(name, coilColor(name))).join('');
+  }
+  names.forEach((name) => setLamp(name, !!tags[name]));
+}
+
+function instrRank(name) {
+  if (name === 'TON_1') return '0';
+  if (name === 'Start_Timer') return '2';
+  return '1' + name;
+}
+function bitCell(on) {
+  return '<td class="' + (on ? 'bit-on' : '') + '">' + (on ? '1' : '0') + '</td>';
+}
 function updateInstrStatus() {
   const box = document.getElementById('instrStatus');
   if (!box) return;
-  const lines = [];
-  Object.keys(tags).sort().forEach((key) => {
+  const timers = [];
+  const counters = [];
+  Object.keys(tags).forEach((key) => {
+    if (key === 'Start_Timer') return;
     const obj = tags[key];
-    if (!obj || typeof obj !== 'object') return;
-    if ('EN' in obj && 'PRE' in obj && 'ACC' in obj) {
-      lines.push(key + ' ' + (obj._kind || 'TMR') + ' EN:' + (obj.EN ? 1 : 0) + ' TT:' + (obj.TT ? 1 : 0) + ' DN:' + (obj.DN ? 1 : 0) + ' ACC:' + obj.ACC + ' PRE:' + obj.PRE);
-    } else if ('CU' in obj || 'CD' in obj) {
-      lines.push(key + ' ' + (obj._kind || 'CTR') + ' CU:' + (obj.CU ? 1 : 0) + ' CD:' + (obj.CD ? 1 : 0) + ' DN:' + (obj.DN ? 1 : 0) + ' ACC:' + obj.ACC + ' PRE:' + obj.PRE);
-    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+    if ('EN' in obj && 'PRE' in obj && 'ACC' in obj) timers.push(key);
+    else if ('CU' in obj || 'CD' in obj) counters.push(key);
   });
-  box.textContent = lines.length ? lines.join('\n') : 'No timers or counters yet';
+  timers.sort((a, b) => instrRank(a).localeCompare(instrRank(b)));
+  counters.sort();
+  let html = '';
+  if (timers.length) {
+    html += '<table class="instr-table"><tr><th>Timer</th><th>Type</th><th>EN</th><th>TT</th><th>DN</th><th>ACC</th><th>PRE</th></tr>';
+    timers.forEach((key) => {
+      const obj = tags[key];
+      const hot = obj.DN || obj.TT;
+      html += '<tr class="' + (hot ? 'hot' : '') + '"><td>' + key + '</td><td>' + (obj._kind || 'TON') + '</td>' + bitCell(obj.EN) + bitCell(obj.TT) + bitCell(obj.DN) + '<td>' + obj.ACC + '</td><td>' + obj.PRE + '</td></tr>';
+    });
+    html += '</table>';
+  }
+  if (counters.length) {
+    html += '<table class="instr-table"><tr><th>Counter</th><th>Type</th><th>CU</th><th>CD</th><th>DN</th><th>ACC</th><th>PRE</th></tr>';
+    counters.forEach((key) => {
+      const obj = tags[key];
+      html += '<tr class="' + (obj.DN ? 'hot' : '') + '"><td>' + key + '</td><td>' + (obj._kind || 'CTU') + '</td>' + bitCell(obj.CU) + bitCell(obj.CD) + bitCell(obj.DN) + '<td>' + obj.ACC + '</td><td>' + obj.PRE + '</td></tr>';
+    });
+    html += '</table>';
+  }
+  box.innerHTML = html || 'No timers or counters yet';
 }
 
 const LADDER_OPS = {
@@ -718,6 +831,8 @@ function parseLadder(text) {
   const names = [];
   const logic = ['_beginScan();'];
   const st = [];
+  const coils = [];
+  const steps = [];
   decls.forEach((d) => {
     logic.push('_decl(' + jsName(d.type) + ', ' + jsName(d.name) + ', ' + d.len + ');');
     st.push(d.type + ' ' + d.name + (d.len ? '[' + d.len + ']' : '') + ';');
@@ -745,6 +860,10 @@ function parseLadder(text) {
     }
     const out = rung.contacts[rung.contacts.length - 1];
     const head = rung.contacts.slice(0, -1);
+    if (out && /^[A-Za-z_]\w*$/.test(out.text) && ['OTE', 'OTL', 'OTU', 'ONS'].includes(kind)) {
+      if (out.text.startsWith('Step_')) steps.push(out.text);
+      else coils.push(out.text);
+    }
     if (kind === 'OTE') {
       const expr = seriesExpr(head);
       if (out.text.startsWith('Step_')) {
@@ -812,8 +931,18 @@ function parseLadder(text) {
     logic.push('_ote("Run_Lamp", Motor_Run);');
     logic.push('_ote("Fault", EStop_Latched);');
     st.push('Motor_Run := (Start_PB OR Motor_Run) AND Stop_PB AND Enable_SW AND NOT EStop_Latched AND Auto_Mode;');
+    coils.push('Motor_Run', 'Run_Lamp', 'Fault');
   }
 
+  ladderSteps = [...new Set(steps)];
+  ladderWrites = [...new Set(coils)];
+  const coilOrder = ['Fault', 'Motor_Run', 'Warning', 'Run_Lamp', 'Motor_Stop', 'Rise_Edge'];
+  ladderCoils = ladderWrites.filter((name) => !/^DO_\d+$/.test(name)).sort((a, b) => {
+    const ao = coilOrder.indexOf(a);
+    const bo = coilOrder.indexOf(b);
+    if (ao !== bo) return (ao < 0 ? 99 : ao) - (bo < 0 ? 99 : bo);
+    return a.localeCompare(b);
+  });
   lastST = st.join('\n');
   return logic.join('\n');
 }
@@ -878,11 +1007,11 @@ function updateModeStatus(name, isOn) {
 }
 
 function updatePanel() {
-  document.getElementById('light_Start').classList.toggle('on', tags.Start_PB);
-  document.getElementById('light_Stop').classList.toggle('on', !tags.Stop_PB);
-  document.getElementById('light_Warning').classList.toggle('on', tags.Warning);
-  document.getElementById('light_Running').classList.toggle('on', tags.Motor_Run);
-  document.getElementById('light_Fault').classList.toggle('on', tags.Fault || tags.EStop_Latched);
+  setLamp('Start', tags.Start_PB);
+  setLamp('Stop', tags.Stop_PB);
+  setLamp('EStop_Latched', tags.EStop_Latched);
+  updateCoilLights();
+  updateStepLights();
   document.getElementById('ai1val').textContent = tags.AI_1;
   document.getElementById('ai2val').textContent = tags.AI_2;
   document.getElementById('ai3val').textContent = tags.AI_3;
@@ -891,6 +1020,8 @@ function updatePanel() {
   if (t) {
     document.getElementById('timerAcc').textContent = t.ACC;
     document.getElementById('timerStatus').textContent = t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle');
+    const preset = document.getElementById('timerPreset');
+    if (preset && document.activeElement !== preset) preset.value = t.PRE;
   }
   document.getElementById('scans').textContent = scanCount;
   updateInstrStatus();
@@ -962,8 +1093,16 @@ function scan() {
 }
 
 function updatePLC() {
+  const oldWrites = ladderWrites.slice();
+  const oldSteps = ladderSteps.slice();
   currentLadderText = document.getElementById('ladderEditor').value;
   currentLogic = parseLadder(currentLadderText);
+  oldWrites.forEach((name) => {
+    if (ladderWrites.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
+  });
+  oldSteps.forEach((name) => {
+    if (ladderSteps.indexOf(name) < 0 && typeof tags[name] === 'boolean') tags[name] = false;
+  });
   try {
     logicFn = function() { with (tags) { eval(currentLogic); } };
     document.getElementById('error').textContent = 'PLC updated.';
