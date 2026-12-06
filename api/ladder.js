@@ -80,6 +80,7 @@ async function complete(key, system, user, schemaName, schema) {
     body: JSON.stringify({
       model: prompts.model,
       store: false,
+      reasoning: { effort: 'low' },
       input: [
         { role: 'system', content: system },
         { role: 'user', content: user }
