@@ -341,7 +341,7 @@ END_IF;
       <tr><td>(TON)</td><td>Timer On Delay</td><td>.TT while timing. .DN stays on after the preset while the rung stays true, and it drives a coil. Rung false clears .ACC and .DN</td></tr>
       <tr><td>(TOF)</td><td>Timer Off Delay</td><td>.DN stays on while the rung is true and during the off delay, then stays off</td></tr>
       <tr><td>(RTO)</td><td>Retentive timer</td><td>.DN stays on after the preset until (RES), even if the rung goes false</td></tr>
-      <tr><td>(SQO)</td><td>Sequencer</td><td>Define SQO name, STEP outputs, END_SQO. A rising rung moves one step and loops</td></tr>
+      <tr><td>(SQO)</td><td>Sequencer</td><td>A rising edge steps .POS from 0 to .LEN. .DN turns on at .LEN, and the next rising edge returns to 1. A number sets the length, or the length is 3: <code>| Start_PB 3 SQO_1</code></td></tr>
       <tr><td>(AOI)</td><td>Add-On Instruction</td><td>One AOI with IN, OUT, and ladder or ST. Call it with tag arguments</td></tr>
       <tr><td>(CTU)</td><td>Count up</td><td>Adds 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
       <tr><td>(CTD)</td><td>Count down</td><td>Subtracts 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
@@ -360,7 +360,7 @@ END_IF;
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
     <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. One user type:<br><code>UDT Motor<br>BOOL Run<br>INT Speed<br>END_UDT<br>Motor Pump1</code><br>Use <code>Pump1.Run</code> and <code>Buf[0]</code> on a rung. Tags you use are created for you.</div>
-    <div class="tip"><strong>Sequencer (SQO)</strong><br><code>SQO Light<br>STEP Red_Lamp<br>STEP Green_Lamp<br>STEP Yellow_Lamp<br>END_SQO<br>| 1000 TON_1<br>|----(TON)-----|<br>| TON_1.DN Light<br>|----] [----(SQO)-----|</code><br>Position starts at the first step. Each timer done or other rising rung advances one step and loops. .DN of the timer is reset so the next step can time.</div>
+    <div class="tip"><strong>Sequencer (SQO)</strong><br><code>| Start_PB 3 SQO_1<br>|----] [--------(SQO)-----|</code><br>Each rising edge moves .POS from 0 to 1, 2, then .LEN. .LEN is the number on the rung, or 3 when the number is left off. .EN follows the rung. .DN turns on when .POS reaches .LEN and can drive a coil. The next rising edge returns .POS to 1. Later rungs can use .POS, .EN, and .DN.<br>A step list still drives one output per position:<br><code>SQO Light<br>STEP Red_Lamp<br>STEP Green_Lamp<br>STEP Yellow_Lamp<br>END_SQO<br>| 1000 TON_1<br>|----(TON)-----|<br>| TON_1.DN Light<br>|----] [----(SQO)-----|</code><br>Position starts at the first step. Each timer done or other rising rung advances one step and loops. .DN of the timer is reset so the next step can time.</div>
     <div class="tip"><strong>Structured text</strong><br>Open the Structured Text tab, write IF / assignments / compares / <code>TON_1(Start_PB, 1000);</code>, then click Run Structured Text. The ASCII ladder stays in its editor. Equivalent Structured Text under the ladder is a view of the ladder. It does not replace the editor.</div>
     <div class="tip"><strong>Tasks</strong><br><code>TASK CONTINUOUS MainTask</code> runs every scan. <code>TASK PERIODIC SlowTask 1000</code> runs on that millisecond interval. The panel shows which one ran.</div>
     <div class="tip"><strong>Add-On Instruction</strong><br><code>AOI MotorSeal<br>IN Start<br>IN Stop<br>OUT Run<br>| Start Stop Run<br>|----] [---] [---( )-----|<br>| Run<br>END_AOI<br>| Start_PB Stop_PB Motor_Run MotorSeal<br>|----] [------] [------(AOI)-----|</code><br>The arguments are tag names, in IN then OUT order. Internal ladder or ST is allowed. One AOI definition.</div>
@@ -734,6 +734,13 @@ function _res(name, enable) {
   if (!enable) return;
   const obj = mem()[name];
   if (!obj || typeof obj !== 'object') return;
+  if (obj._sqo) {
+    obj.POS = 0;
+    obj.DN = false;
+    obj.EN = false;
+    obj._prev = false;
+    return;
+  }
   obj.ACC = 0;
   obj.DN = false;
   obj.EN = false;
@@ -784,18 +791,24 @@ function _mul(dest, a, b, enable) { if (enable) _store(dest, _num(a) * _num(b));
 function _div(dest, a, b, enable) { if (enable) _store(dest, _num(b) === 0 ? 0 : _num(a) / _num(b)); }
 function _mov(dest, src, enable) { if (enable) _store(dest, src); }
 
-function _sqo(name, enable, steps, doneTimers) {
+function _sqo(name, enable, length, steps, doneTimers) {
   const root = mem();
+  const list = Array.isArray(steps) ? steps : [];
+  const numbered = length != null && !isNaN(Number(length)) && Number(length) > 0;
+  const legacy = list.length > 0 && !numbered;
+  const len = legacy ? list.length : (numbered ? Math.floor(Number(length)) : 3);
   let seq = root[name];
   if (!seq || !seq._sqo) {
-    seq = root[name] = { _sqo: true, POS: 0, EN: false, DN: false, LEN: steps.length, _prev: false };
+    seq = root[name] = { _sqo: true, POS: 0, EN: false, DN: false, LEN: len, _prev: false };
   }
-  seq.LEN = steps.length;
+  seq.LEN = len;
   seq.EN = !!enable;
   const rise = !!enable && !seq._prev;
   seq._prev = !!enable;
-  if (rise && steps.length) {
-    seq.POS = (seq.POS + 1) % steps.length;
+  if (rise) {
+    if (legacy) seq.POS = (seq.POS + 1) % list.length;
+    else if (seq.POS >= seq.LEN) seq.POS = 1;
+    else seq.POS += 1;
     (doneTimers || []).forEach((timerName) => {
       const t = root[timerName];
       if (!t || typeof t !== 'object' || !('PRE' in t)) return;
@@ -806,8 +819,13 @@ function _sqo(name, enable, steps, doneTimers) {
       t.EN = false;
     });
   }
-  steps.forEach((out, index) => _writeBool(out, index === seq.POS));
-  seq.DN = steps.length > 0 && seq.POS === steps.length - 1;
+  if (legacy) {
+    list.forEach((out, index) => _writeBool(out, index === seq.POS));
+    seq.DN = seq.POS === list.length - 1;
+  } else {
+    if (list.length) list.forEach((out, index) => _writeBool(out, (index + 1) === seq.POS));
+    seq.DN = seq.LEN > 0 && seq.POS >= seq.LEN;
+  }
 }
 
 function _aoi(name, argNames) {
@@ -914,12 +932,14 @@ function bitCell(on) {
 function updateInstrStatus() {
   const timers = [];
   const counters = [];
+  const seqs = [];
   Object.keys(tags).forEach((key) => {
     if (key === 'Start_Timer') return;
     const obj = tags[key];
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
     if ('EN' in obj && 'PRE' in obj && 'ACC' in obj) timers.push(key);
     else if ('CU' in obj || 'CD' in obj) counters.push(key);
+    else if (obj._sqo) seqs.push(key);
   });
   timers.sort((a, b) => instrRank(a).localeCompare(instrRank(b)));
   counters.sort();
@@ -938,6 +958,15 @@ function updateInstrStatus() {
     counters.forEach((key) => {
       const obj = tags[key];
       html += '<tr class="' + (obj.DN ? 'hot' : '') + '"><td>' + key + '</td><td>' + (obj._kind || 'CTU') + '</td>' + bitCell(obj.CU) + bitCell(obj.CD) + bitCell(obj.DN) + '<td>' + obj.ACC + '</td><td>' + obj.PRE + '</td></tr>';
+    });
+    html += '</table>';
+  }
+  if (seqs.length) {
+    seqs.sort();
+    html += '<table class="instr-table"><tr><th>Sequencer</th><th>EN</th><th>DN</th><th>POS</th><th>LEN</th></tr>';
+    seqs.forEach((key) => {
+      const obj = tags[key];
+      html += '<tr class="' + (obj.DN ? 'hot' : '') + '"><td>' + key + '</td>' + bitCell(obj.EN) + bitCell(obj.DN) + '<td>' + obj.POS + '</td><td>' + obj.LEN + '</td></tr>';
     });
     html += '</table>';
   }
@@ -1261,15 +1290,22 @@ function parseLadder(text, opt) {
     if (kind === 'SQO' || kind === 'AOI') {
       const name = rung.contacts[rung.contacts.length - 1].text;
       const head = rung.contacts.slice(0, -1);
-      const expr = inputExpr(head, rung.branches);
       if (kind === 'SQO') {
+        let conds = head.slice();
+        let length = null;
+        if (conds.length && /^-?\d+(\.\d+)?$/.test(conds[conds.length - 1].text)) {
+          length = conds[conds.length - 1].text;
+          conds = conds.slice(0, -1);
+        }
+        const enable = inputExpr(conds, rung.branches);
         const steps = (sqoDefs[name] && sqoDefs[name].steps) || [];
         const dones = [];
         const re = /([A-Za-z_]\w*)\.DN/g;
         let found;
-        while ((found = re.exec(expr))) dones.push(found[1]);
-        logic.push('_sqo(' + jsName(name) + ', ' + expr + ', ' + JSON.stringify(steps) + ', ' + JSON.stringify([...new Set(dones)]) + ');');
-        st.push(name + ' SQO enable ' + expr + ';');
+        while ((found = re.exec(enable))) dones.push(found[1]);
+        if (!sqoView.some((seq) => seq.name === name)) sqoView.push({ name: name, steps: steps.slice() });
+        logic.push('_sqo(' + jsName(name) + ', ' + enable + ', ' + (length == null ? 'null' : length) + ', ' + JSON.stringify(steps) + ', ' + JSON.stringify([...new Set(dones)]) + ');');
+        st.push(name + ' SQO enable ' + enable + ' length ' + (length == null ? (steps.length || 3) : length) + ';');
         steps.forEach((step) => coils.push(step));
       } else {
         const args = head.map((c) => c.text);
@@ -1853,7 +1889,8 @@ function renderGraph() {
       const inst = out ? out.text : rung.kind;
       const state = tags[inst];
       const hot = !!(state && (state.EN || state.DN || state.TT || state._sqo));
-      html += '<div class="g-wire grow"></div><div class="g-box ' + (hot ? 'on' : '') + '"><b>' + escapeHtml(rung.kind) + '</b><br>' + escapeHtml(inst) + (preset ? '<br>' + escapeHtml(preset) + ' ms' : '') + '</div>';
+      const extra = preset ? '<br>' + escapeHtml(preset) + (rung.kind === 'SQO' ? '' : ' ms') : '';
+      html += '<div class="g-wire grow"></div><div class="g-box ' + (hot ? 'on' : '') + '"><b>' + escapeHtml(rung.kind) + '</b><br>' + escapeHtml(inst) + extra + '</div>';
     } else {
       const name = out ? out.text : '';
       html += gCoil(name, name ? evalExpr(name) : false);
