@@ -54,10 +54,14 @@ function ladderProblem(text) {
   if (!tags.length) return 'The ladder has no tag lines.';
   const bad = tags.filter((name) => !ALLOWED[name]);
   if (bad.length) return 'Unknown tag ' + bad[0] + '.';
-  if (tags.indexOf('Motor_Run') < 0) return 'Motor_Run is missing.';
-  if (tags.indexOf('Off_Mode') < 0) return 'Off_Mode is missing.';
-  if (tags.indexOf('EStop_Latched') < 0) return 'EStop_Latched is missing.';
-  if (tags.indexOf('Fault') < 0) return 'Fault is missing.';
+  const hasMotor = tags.indexOf('Motor_Run') >= 0;
+  const hasAlarm = tags.indexOf('Warning') >= 0 || tags.indexOf('Fault') >= 0;
+  if (!hasMotor && !hasAlarm) return 'Coil Warning, Fault, or Motor_Run.';
+  if (hasMotor) {
+    if (tags.indexOf('Off_Mode') < 0) return 'Off_Mode is missing.';
+    if (tags.indexOf('EStop_Latched') < 0) return 'EStop_Latched is missing.';
+    if (tags.indexOf('Fault') < 0) return 'Fault is missing.';
+  }
   if (clean.indexOf('|----( )-----|') < 0) return 'The run rung needs an ASCII coil symbol.';
   return '';
 }
@@ -112,6 +116,36 @@ async function complete(key, system, user, schemaName, schema) {
   return parsed;
 }
 
+function mappingProblem(description, questions) {
+  const ask = questions.map((q) => String(q.ask || '')).join('\n');
+  const desc = String(description || '').toLowerCase();
+  const digitalOnly = /door|window/.test(desc) && !/level|pressure|temp|flow|speed|transducer/.test(desc);
+  if (digitalOnly) {
+    if (!/DI_[1-8]/.test(ask)) return 'Map each door or window to a DI_ tag.';
+    if (/AI_|analog|percent|0-100|setpoint|which analog|what level/i.test(ask)) return 'Do not ask analog limits for doors or windows.';
+  }
+  if (/level|pressure|temp|temperature|flow|speed|transducer/.test(desc)) {
+    if (!/AI_(?:Run|[1-3])/.test(ask)) return 'Map the measurement to an AI_ tag.';
+    const nums = desc.match(/\d+/g) || [];
+    for (let i = 0; i < nums.length; i++) {
+      if (ask.indexOf(nums[i]) < 0) return 'Keep the trip number ' + nums[i] + ' in a question.';
+    }
+  }
+  if (/\besd\b|emergency stop|e-stop|estop/.test(desc) && ask.indexOf('EStop_Latched') < 0) {
+    return 'Ask about EStop_Latched for ESD.';
+  }
+  if (/local switch|\blocal\b|hand mode|\bhand\b/.test(desc) && ask.indexOf('Hand_Mode') < 0) {
+    return 'Ask about Hand_Mode for local control.';
+  }
+  if (/local switch/.test(desc) && (/AI_|DI_[1-8]/.test(ask))) {
+    return 'A local switch is Hand_Mode, not an analog or a DI_.';
+  }
+  if (!/start/.test(desc) && ask.indexOf('Start_PB') >= 0) {
+    return 'Do not ask about Start_PB unless the user mentioned a start button.';
+  }
+  return '';
+}
+
 function questionsProblem(questions) {
   if (!Array.isArray(questions) || questions.length < 3 || questions.length > 6) {
     return 'The AI did not return 3 to 6 questions.';
@@ -147,16 +181,27 @@ module.exports = async (req, res) => {
   }
   try {
     if (step === 'questions') {
-      const parsed = await complete(
-        key,
-        prompts.questionsSystem,
-        description,
-        'wizard_questions',
-        prompts.questionsSchema
-      );
-      const problem = questionsProblem(parsed.questions);
-      if (problem) {
-        res.status(502).json({ error: problem });
+      let repair = '';
+      let parsed = null;
+      let problem = '';
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const user = repair
+          ? description + '\n\nThe previous questions were rejected: ' + repair + '\nAsk a new set that fixes that.'
+          : description;
+        parsed = await complete(
+          key,
+          prompts.questionsSystem,
+          user,
+          'wizard_questions',
+          prompts.questionsSchema
+        );
+        problem = questionsProblem(parsed.questions) || mappingProblem(description, parsed.questions);
+        if (!problem) break;
+        repair = problem;
+        parsed = null;
+      }
+      if (!parsed) {
+        res.status(422).json({ error: problem || 'The AI returned an unusable question.' });
         return;
       }
       res.status(200).json({

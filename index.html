@@ -2063,7 +2063,9 @@ const WIZARD_TAGS = {
   Motor_Run: 1, Warning: 1, Fault: 1,
   Start_PB: 1, Stop_PB: 1,
   Auto_Mode: 1, Off_Mode: 1, Hand_Mode: 1,
-  EStop_Latched: 1, Enable_SW: 1, TON_1: 1
+  EStop_Latched: 1, Enable_SW: 1, TON_1: 1,
+  DI_1: 1, DI_2: 1, DI_3: 1, DI_4: 1, DI_5: 1, DI_6: 1, DI_7: 1, DI_8: 1,
+  DO_1: 1, DO_2: 1, DO_3: 1, DO_4: 1, DO_5: 1, DO_6: 1, DO_7: 1, DO_8: 1
 };
 var wizardQuestions = [];
 var wizardDescription = '';
@@ -2162,16 +2164,25 @@ function ladderProblem(text) {
   if (!tags.length) return 'The ladder has no tag lines.';
   const bad = tags.filter((name) => !WIZARD_TAGS[name]);
   if (bad.length) return 'Unknown tag ' + bad[0] + '.';
-  if (tags.indexOf('Motor_Run') < 0) return 'Motor_Run is missing.';
-  if (tags.indexOf('Off_Mode') < 0) return 'Off_Mode is missing.';
-  if (tags.indexOf('EStop_Latched') < 0) return 'EStop_Latched is missing.';
-  if (tags.indexOf('Fault') < 0) return 'Fault is missing.';
+  const hasMotor = tags.indexOf('Motor_Run') >= 0;
+  const hasAlarm = tags.indexOf('Warning') >= 0 || tags.indexOf('Fault') >= 0;
+  if (!hasMotor && !hasAlarm) return 'Coil Warning, Fault, or Motor_Run.';
+  if (hasMotor) {
+    if (tags.indexOf('Off_Mode') < 0) return 'Off_Mode is missing.';
+    if (tags.indexOf('EStop_Latched') < 0) return 'EStop_Latched is missing.';
+    if (tags.indexOf('Fault') < 0) return 'Fault is missing.';
+  }
   let logic = '';
   try { logic = parseLadder(clean); } catch (e) { return 'The ladder did not parse.'; }
-  if (!logic || logic.indexOf('Motor_Run') < 0) return 'Motor_Run is not in the logic.';
-  if (logic.indexOf('Off_Mode') < 0) return 'Off_Mode is not in the logic.';
-  if (logic.indexOf('EStop_Latched') < 0) return 'EStop_Latched is not in the logic.';
-  if (logic.indexOf('Fault') < 0) return 'Fault is not in the logic.';
+  if (!logic) return 'The ladder did not parse.';
+  if (hasMotor) {
+    if (logic.indexOf('Motor_Run') < 0) return 'Motor_Run is not in the logic.';
+    if (logic.indexOf('Off_Mode') < 0) return 'Off_Mode is not in the logic.';
+    if (logic.indexOf('EStop_Latched') < 0) return 'EStop_Latched is not in the logic.';
+    if (logic.indexOf('Fault') < 0) return 'Fault is not in the logic.';
+  } else if (logic.indexOf('Warning') < 0 && logic.indexOf('Fault') < 0) {
+    return 'Warning or Fault is not in the logic.';
+  }
   return '';
 }
 function retryableLadderError(message) {
