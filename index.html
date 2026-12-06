@@ -7,6 +7,7 @@
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1c20; color: #e0e0e0; margin: 0; padding: 12px; }
 h1 { color: #ff6b35; margin: 0 0 6px 0; font-size: 1.5rem; text-align: center; }
 .subtitle { color: #888; margin-bottom: 12px; font-size: 0.9rem; text-align: center; }
+.instr-status { background: #111; color: #d7ffd7; font-family: Consolas, monospace; font-size: 10px; white-space: pre; padding: 6px; border-radius: 6px; margin-top: 6px; max-height: 88px; overflow: auto; }
 .layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 .card { background: #22252b; border-radius: 10px; padding: 14px; border: 1px solid #333; }
@@ -78,7 +79,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 </head>
 <body>
 <h1>ControlLogix PLC Simulator</h1>
-<div class="subtitle">v0.38 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
+<div class="subtitle">v0.39 • You write the logic • Cheat Sheet available • ScadaToolbox</div>
 
 <div class="layout">
   <div class="card">
@@ -138,6 +139,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
           Preset: <input type="number" id="timerPreset" value="10000" min="100" max="60000" step="100" style="width:70px;" onchange="setTimerPreset(this.value)"> ms<br>
           <span id="timerStatus">Idle</span> &nbsp; ACC: <strong id="timerAcc">0</strong> ms
         </div>
+        <div class="instr-status" id="instrStatus">No timers or counters yet</div>
       </div>
       <div class="io-grid">
         <div class="io-section"><h3>DIGITAL INPUTS (DI_1 … DI_8)</h3><div class="switch-row" id="diRow"></div></div>
@@ -180,6 +182,15 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 
 | AI_Run <= 30                       Motor_Stop
 |----[<=]---------------------------( )-----|
+
+| Motor_Run                          DO_1
+|----] [----------------------------( )-----|
+
+| Run_Lamp                           DO_3
+|----] [----------------------------( )-----|
+
+| Fault                              DO_6
+|----] [----------------------------( )-----|
     </textarea>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
     <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
@@ -210,8 +221,19 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
       <tr><td>[<=]</td><td>Less-or-equal</td><td>True when value ≤ setpoint</td></tr>
       <tr><td>[>]</td><td>Greater-than</td><td>True when value > setpoint</td></tr>
       <tr><td>[<]</td><td>Less-than</td><td>True when value < setpoint</td></tr>
-      <tr><td>( )</td><td>Coil (OTE)</td><td>Energizes the tag on the right</td></tr>
-      <tr><td>(TON)</td><td>Timer On Delay</td><td>Starts a timer (use .TT for timing bit)</td></tr>
+      <tr><td>( )</td><td>Coil (OTE)</td><td>Writes the rung state every scan</td></tr>
+      <tr><td>(L)</td><td>Latch (OTL)</td><td>Sets the bit when the rung is true</td></tr>
+      <tr><td>(U)</td><td>Unlatch (OTU)</td><td>Clears the bit when the rung is true</td></tr>
+      <tr><td>(ONS)</td><td>One shot</td><td>Output is true for one scan on a rising edge</td></tr>
+      <tr><td>(TON)</td><td>Timer On Delay</td><td>.EN .TT .DN .ACC .PRE. Several rungs can share one timer</td></tr>
+      <tr><td>(TOF)</td><td>Timer Off Delay</td><td>Output stays on, then drops after the preset</td></tr>
+      <tr><td>(RTO)</td><td>Retentive timer</td><td>Holds .ACC until (RES)</td></tr>
+      <tr><td>(CTU)</td><td>Count up</td><td>Adds 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
+      <tr><td>(CTD)</td><td>Count down</td><td>Subtracts 1 on each rising edge. .DN when .ACC &gt;= .PRE</td></tr>
+      <tr><td>(RES)</td><td>Reset</td><td>Clears a timer or counter</td></tr>
+      <tr><td>(ADD) (SUB) (MUL) (DIV)</td><td>Math</td><td>Two sources, then the destination</td></tr>
+      <tr><td>(MOV)</td><td>Move</td><td>Source, then destination</td></tr>
+      <tr><td>GEQ LEQ GRT LES EQU NEQ</td><td>Compare</td><td>Same as &gt;= &lt;= &gt; &lt; = &lt;&gt;</td></tr>
     </table>
 
     <h3>Beginner Tips</h3>
@@ -221,12 +243,16 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
-    <div class="tip"><strong>Sequence (one timer)</strong><br>Turn Cycle_Enable on. TON_1 runs while that switch is on. TON_1.DN moves one step: Step_Red, Step_Green, then Step_Yellow. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| Cycle_Enable                        TON_1<br>|----] [-----------------------------(TON)-----|<br>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Cycle_Enable  Step_Red  TON_1.DN    Step_Green<br>|----] [-------] [----] [-------------( )-----|<br>| Cycle_Enable  Step_Green TON_1.DN   Step_Yellow<br>|----] [-------] [----] [-------------( )-----|<br>| Cycle_Enable  Step_Yellow TON_1.DN  Step_Red<br>|----] [-------] [----] [-------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
+    <div class="tip"><strong>Data types</strong><br>Put a declaration on its own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>. Tags you use are created for you.</div>
+    <div class="tip"><strong>Sequence (one timer)</strong><br>Step bits latch, and only one Step_ bit is on. TON_1.DN advances one step and the timer starts over. Fault is red, Motor_Run is green, Warning is yellow:<br><code>| !Step_Red !Step_Green !Step_Yellow  Step_Red<br>|----]/[------]/[---------]/[---------( )-----|<br>| Step_Red                            TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Green                          TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Yellow                         TON_1<br>|----] [-----------------------------(TON)-----|<br>| Step_Red    TON_1.DN                Step_Green<br>|----] [----] [-----------------------( )-----|<br>| Step_Green  TON_1.DN                Step_Yellow<br>|----] [----] [-----------------------( )-----|<br>| Step_Yellow TON_1.DN                Step_Red<br>|----] [----] [-----------------------( )-----|<br>| Step_Red                            Fault<br>|----] [-----------------------------( )-----|<br>| Step_Green                          Motor_Run<br>|----] [-----------------------------( )-----|<br>| Step_Yellow                         Warning<br>|----] [-----------------------------( )-----|</code></div>
+    <div class="tip"><strong>Math</strong><br><code>| AI_1 AI_2 Total<br>|----] [----] [----(ADD)-----|</code><br><code>| 25 Speed<br>|----] [--------(MOV)-----|</code></div>
   </div>
 </div>
 
 <script>
-const tags = {};
+var tags = {};
+var tagTypes = {};
+var _seqLock = false;
 let scanCount = 0;
 let logicFn = null;
 const SCAN_MS = 100;
@@ -236,6 +262,7 @@ const DO_COUNT = 8;
 let aiRunDir = 1;
 let hoaState = 1;
 let currentLogic = '';
+let lastST = '';
 let currentLadderText = '';
 
 function initTags() {
@@ -312,185 +339,487 @@ function updateHOA() {
   }
 }
 
-function conditionExpr(conditions, invs) {
-  if (!conditions.length) return 'true';
-  return conditions.map((c, idx) => (invs[idx] ? '!(' + c + ')' : c)).join(' && ');
+function _beginScan() {
+  _seqLock = false;
+  Object.keys(tags).forEach((key) => {
+    const obj = tags[key];
+    if (obj && typeof obj === 'object' && 'ACC' in obj && 'PRE' in obj && 'EN' in obj) {
+      obj._dn = !!obj.DN;
+      obj._ran = false;
+    }
+  });
 }
 
-function exposeDone(expr) {
-  return expr.replace(/([A-Za-z_][\w]*)\.DN\b/g, '($1.DN||$1._dn)');
+function _ensure(names) {
+  names.forEach((name) => {
+    if (tags[name] === undefined) tags[name] = false;
+  });
 }
 
-function isTimerToken(token) {
-  return /^TO[NF](_\d+)?$/i.test(token);
+function _typeOf(name) {
+  const arr = /^([A-Za-z_]\w*)\[/.exec(name);
+  return tagTypes[arr ? arr[1] : name];
 }
 
-function timerBlock(timerName, enableExpr) {
-  return [
-    `if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000, _dn: false, _ran: false };`,
-    `${timerName}._ran = true;`,
-    `if ((${enableExpr}) || ${timerName}.EN) {`,
-    `  ${timerName}.EN = true;`,
-    `  if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`,
-    `  else { ${timerName}.TT = false; ${timerName}.DN = true; ${timerName}.EN = false; ${timerName}.ACC = 0; }`,
-    `} else {`,
-    `  ${timerName}.EN = false; ${timerName}.TT = false; ${timerName}.DN = false; ${timerName}.ACC = 0;`,
-    `}`
-  ];
+function _cast(name, value) {
+  const type = _typeOf(name);
+  if (type === 'BOOL') return !!value;
+  if (type === 'INT') {
+    let n = value | 0;
+    n &= 0xFFFF;
+    if (n & 0x8000) n -= 0x10000;
+    return n;
+  }
+  if (type === 'DINT') return value | 0;
+  if (type === 'REAL') return Number(value);
+  return value;
+}
+
+function _store(name, value) {
+  value = _cast(name, value);
+  const arr = /^([A-Za-z_]\w*)\[(\d+)\]$/.exec(name);
+  if (arr) {
+    if (!Array.isArray(tags[arr[1]])) tags[arr[1]] = [];
+    tags[arr[1]][Number(arr[2])] = value;
+    return;
+  }
+  const mem = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/.exec(name);
+  if (mem) {
+    if (!tags[mem[1]] || typeof tags[mem[1]] !== 'object') tags[mem[1]] = {};
+    tags[mem[1]][mem[2]] = value;
+    return;
+  }
+  tags[name] = value;
+}
+
+function _decl(type, name, len) {
+  tagTypes[name] = type;
+  if (tags[name] !== undefined) return;
+  if (len) tags[name] = Array.from({ length: len }, () => (type === 'BOOL' ? false : 0));
+  else tags[name] = type === 'BOOL' ? false : 0;
+}
+
+function _writeBool(name, on) {
+  const type = _typeOf(name);
+  if (type === 'INT' || type === 'DINT' || type === 'REAL') _store(name, on ? 1 : 0);
+  else _store(name, !!on);
+}
+
+function _ote(name, enable) { _writeBool(name, enable); }
+function _otl(name, enable) { if (enable) _writeBool(name, true); }
+function _otu(name, enable) { if (enable) _writeBool(name, false); }
+
+function _ons(name, enable) {
+  const key = '__ons_' + name;
+  const prev = !!tags[key];
+  tags[key] = !!enable;
+  _writeBool(name, !!enable && !prev);
+}
+
+function _hystSet(name, enable) { if (enable) _writeBool(name, true); }
+function _hystClr(name, enable) { if (enable) _writeBool(name, false); }
+
+function _timerObj(name, kind) {
+  let t = tags[name];
+  if (!t || typeof t !== 'object' || !('PRE' in t)) {
+    const oldPre = t && t.PRE;
+    t = tags[name] = { EN: false, TT: false, DN: false, ACC: 0, PRE: oldPre || 10000, _dn: false, _ran: false, _kind: kind, _lastEnable: false };
+  }
+  t._kind = kind;
+  return t;
+}
+
+function _ton(name, enable, preset) {
+  const t = _timerObj(name, 'TON');
+  if (preset != null) t.PRE = Number(preset);
+  t._ran = true;
+  t._lastEnable = !!enable;
+  if (enable || t.EN) {
+    t.EN = true;
+    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = false; }
+    else { t.TT = false; t.DN = true; t.EN = false; t.ACC = 0; }
+  } else {
+    t.EN = false; t.TT = false; t.DN = false; t.ACC = 0;
+  }
+  t._dn = !!t.DN;
+}
+
+function _tof(name, enable, preset) {
+  const t = _timerObj(name, 'TOF');
+  if (preset != null) t.PRE = Number(preset);
+  t._ran = true;
+  t._lastEnable = !!enable;
+  if (enable) {
+    t.EN = true; t.TT = false; t.DN = true; t.ACC = 0;
+  } else if (t.DN || t.TT) {
+    t.EN = false;
+    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = true; }
+    else { t.TT = false; t.DN = false; t.ACC = 0; }
+  } else {
+    t.EN = false; t.TT = false; t.DN = false; t.ACC = 0;
+  }
+  t._dn = !!t.DN;
+}
+
+function _rto(name, enable, preset) {
+  const t = _timerObj(name, 'RTO');
+  if (preset != null) t.PRE = Number(preset);
+  t._ran = true;
+  t._lastEnable = !!enable;
+  if (enable) {
+    t.EN = true;
+    if (t.ACC < t.PRE) { t.ACC += SCAN_MS; t.TT = true; t.DN = false; }
+    else { t.ACC = t.PRE; t.TT = false; t.DN = true; }
+  } else {
+    t.EN = false;
+    t.TT = false;
+  }
+  t._dn = !!t.DN;
+}
+
+function _ctr(name) {
+  let c = tags[name];
+  if (!c || typeof c !== 'object' || !('CU' in c)) {
+    c = tags[name] = { CU: false, CD: false, DN: false, ACC: 0, PRE: 10, _prevCU: false, _prevCD: false, _kind: 'CTU' };
+  }
+  return c;
+}
+
+function _ctu(name, enable, preset) {
+  const c = _ctr(name);
+  if (preset != null) c.PRE = Number(preset);
+  c._kind = 'CTU';
+  const rise = !!enable && !c._prevCU;
+  c._prevCU = !!enable;
+  c.CU = !!enable;
+  if (rise) c.ACC = (c.ACC | 0) + 1;
+  c.DN = c.ACC >= c.PRE;
+}
+
+function _ctd(name, enable, preset) {
+  const c = _ctr(name);
+  if (preset != null) c.PRE = Number(preset);
+  c._kind = 'CTD';
+  const rise = !!enable && !c._prevCD;
+  c._prevCD = !!enable;
+  c.CD = !!enable;
+  if (rise) c.ACC = (c.ACC | 0) - 1;
+  c.DN = c.ACC >= c.PRE;
+}
+
+function _res(name, enable) {
+  if (!enable) return;
+  const obj = tags[name];
+  if (!obj || typeof obj !== 'object') return;
+  obj.ACC = 0;
+  obj.DN = false;
+  obj.EN = false;
+  obj.TT = false;
+  obj.CU = false;
+  obj.CD = false;
+  obj._dn = false;
+  obj._prevCU = false;
+  obj._prevCD = false;
+}
+
+function _step(name, enable, doneTimers) {
+  if (_seqLock || !enable) return;
+  if (tags[name]) return;
+  Object.keys(tags).forEach((key) => {
+    if (key.startsWith('Step_')) tags[key] = false;
+  });
+  tags[name] = true;
+  _seqLock = true;
+  (doneTimers || []).forEach((timerName) => {
+    const t = tags[timerName];
+    if (!t || typeof t !== 'object') return;
+    const again = t._ran && t._lastEnable;
+    t.DN = false;
+    t._dn = false;
+    t.ACC = 0;
+    t.TT = false;
+    t.EN = false;
+    if (again && t.ACC < t.PRE) {
+      t.EN = true;
+      t.ACC += SCAN_MS;
+      t.TT = true;
+      t.DN = false;
+    }
+  });
+}
+
+function _num(value) {
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  const n = Number(value);
+  return isNaN(n) ? 0 : n;
+}
+
+function _add(dest, a, b, enable) { if (enable) _store(dest, _num(a) + _num(b)); }
+function _sub(dest, a, b, enable) { if (enable) _store(dest, _num(a) - _num(b)); }
+function _mul(dest, a, b, enable) { if (enable) _store(dest, _num(a) * _num(b)); }
+function _div(dest, a, b, enable) { if (enable) _store(dest, _num(b) === 0 ? 0 : _num(a) / _num(b)); }
+function _mov(dest, src, enable) { if (enable) _store(dest, src); }
+
+function updateInstrStatus() {
+  const box = document.getElementById('instrStatus');
+  if (!box) return;
+  const lines = [];
+  Object.keys(tags).sort().forEach((key) => {
+    const obj = tags[key];
+    if (!obj || typeof obj !== 'object') return;
+    if ('EN' in obj && 'PRE' in obj && 'ACC' in obj) {
+      lines.push(key + ' ' + (obj._kind || 'TMR') + ' EN:' + (obj.EN ? 1 : 0) + ' TT:' + (obj.TT ? 1 : 0) + ' DN:' + (obj.DN ? 1 : 0) + ' ACC:' + obj.ACC + ' PRE:' + obj.PRE);
+    } else if ('CU' in obj || 'CD' in obj) {
+      lines.push(key + ' ' + (obj._kind || 'CTR') + ' CU:' + (obj.CU ? 1 : 0) + ' CD:' + (obj.CD ? 1 : 0) + ' DN:' + (obj.DN ? 1 : 0) + ' ACC:' + obj.ACC + ' PRE:' + obj.PRE);
+    }
+  });
+  box.textContent = lines.length ? lines.join('\n') : 'No timers or counters yet';
+}
+
+const LADDER_OPS = {
+  '>=': '>=', '<=': '<=', '>': '>', '<': '<', '==': '==', '=': '==', '!=': '!=', '<>': '!=',
+  GEQ: '>=', LEQ: '<=', GRT: '>', LES: '<', EQU: '==', NEQ: '!='
+};
+
+function formatAtom(tok) {
+  if (/^-?\d+(\.\d+)?$/.test(tok)) return tok;
+  const done = /^([A-Za-z_]\w*)\.DN$/.exec(tok);
+  if (done) return '(' + done[1] + '.DN||' + done[1] + '._dn)';
+  return tok;
+}
+
+function parseSeries(raw) {
+  const contacts = [];
+  for (let i = 0; i < raw.length; i++) {
+    let tok = raw[i];
+    let inv = false;
+    if (tok.startsWith('!') && tok !== '!=' && tok !== '!=') {
+      inv = true;
+      tok = tok.slice(1);
+    }
+    const op = LADDER_OPS[tok] || LADDER_OPS[String(tok).toUpperCase()];
+    if (op && contacts.length && i + 1 < raw.length && !contacts[contacts.length - 1].invOnly) {
+      const prev = contacts.pop();
+      const right = formatAtom(raw[++i]);
+      let text = '(' + prev.text + ' ' + op + ' ' + right + ')';
+      if (prev.inv) text = '!(' + text + ')';
+      if (inv) text = '!(' + text + ')';
+      contacts.push({ text: text, inv: false });
+    } else {
+      contacts.push({ text: formatAtom(tok), inv: inv });
+    }
+  }
+  return contacts;
+}
+
+function seriesExpr(contacts) {
+  if (!contacts.length) return 'true';
+  return contacts.map((c) => (c.inv ? '!(' + c.text + ')' : '(' + c.text + ')')).join(' && ');
+}
+
+function isHighExpr(expr) {
+  if (expr.includes('>=')) return true;
+  return /(^|[^>])>(?!=)/.test(expr);
+}
+function isLowExpr(expr) {
+  if (expr.includes('<=')) return true;
+  return /(^|[^<])<(?![=])/.test(expr);
+}
+
+function kindFromSymbol(line) {
+  if (line.includes('( )') || /\(OTE\)/i.test(line)) return 'OTE';
+  const match = line.match(/\(\s*([A-Za-z]+)\s*\)/);
+  if (!match) return null;
+  const word = match[1].toUpperCase();
+  if (word === 'L') return 'OTL';
+  if (word === 'U') return 'OTU';
+  return word;
+}
+
+function inferKind(token) {
+  if (/^TON(_\d+)?$/i.test(token)) return 'TON';
+  if (/^TOF(_\d+)?$/i.test(token)) return 'TOF';
+  if (/^RTO(_\d+)?$/i.test(token)) return 'RTO';
+  if (/^CTU(_\d+)?$/i.test(token)) return 'CTU';
+  if (/^CTD(_\d+)?$/i.test(token)) return 'CTD';
+  return 'OTE';
+}
+
+function jsName(name) {
+  return JSON.stringify(name);
+}
+
+function basesIn(text) {
+  const found = [];
+  const re = /[A-Za-z_]\w*/g;
+  let match;
+  while ((match = re.exec(text))) {
+    const word = match[0];
+    if (word === 'true' || word === 'false' || word === 'EN' || word === 'TT' || word === 'DN' || word === 'ACC' || word === 'PRE' || word === 'CU' || word === 'CD') continue;
+    if (word.charAt(0) === '_') continue;
+    found.push(word);
+  }
+  return found;
 }
 
 function parseLadder(text) {
-  const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//'));
-  let logic = [];
-  let currentTags = [];
-  let currentInverts = [];
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'));
   const rungs = [];
+  const decls = [];
   let pending = null;
 
-  function takePending(kind) {
-    if (!currentTags.length) return;
-    pending = {
-      kind: kind || (isTimerToken(currentTags[currentTags.length - 1]) ? 'ton' : 'ote'),
-      tags: currentTags.slice(),
-      invs: currentInverts.slice()
-    };
-    currentTags = [];
-    currentInverts = [];
-  }
-
-  for (let line of lines) {
-    if (line.startsWith('|') && !line.includes(']') && !line.includes('(')) {
-      if (pending) { rungs.push(pending); pending = null; }
-      let raw = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
-      currentTags = [];
-      currentInverts = [];
-      for (let i = 0; i < raw.length; i++) {
-        let inv = false;
-        let token = raw[i];
-        if (token.startsWith('!')) { inv = true; token = token.slice(1); }
-        if ((raw[i] === '>=' || raw[i] === '<=' || raw[i] === '>' || raw[i] === '<') && i > 0 && i + 1 < raw.length) {
-          currentTags[currentTags.length - 1] += ' ' + raw[i] + ' ' + raw[i + 1];
-          i++;
-        } else {
-          currentTags.push(token);
-          currentInverts.push(inv);
-        }
-      }
-      takePending();
-    } else if (line.includes('(TON)') || line.includes('( )')) {
-      if (pending) {
-        pending.kind = line.includes('(TON)') ? 'ton' : 'ote';
-        rungs.push(pending);
-        pending = null;
-      }
-      currentTags = [];
-      currentInverts = [];
+  lines.forEach((line) => {
+    const decl = /^(BOOL|INT|DINT|REAL)\s+([A-Za-z_]\w*)(?:\[(\d+)\])?$/i.exec(line);
+    if (decl) {
+      decls.push({ type: decl[1].toUpperCase(), name: decl[2], len: decl[3] ? Number(decl[3]) : 0 });
+      return;
     }
-  }
+    if (line.startsWith('|') && !line.includes('(')) {
+      if (pending) rungs.push(pending);
+      const raw = line.replace(/\|/g, '').trim().split(/\s+/).filter(Boolean);
+      const contacts = parseSeries(raw);
+      pending = { kind: inferKind(contacts.length ? contacts[contacts.length - 1].text : ''), contacts: contacts };
+      return;
+    }
+    const kind = kindFromSymbol(line);
+    if (kind && pending) {
+      pending.kind = kind;
+      rungs.push(pending);
+      pending = null;
+    }
+  });
   if (pending) rungs.push(pending);
 
-  const timerEnables = {};
-  const timerSeen = {};
-  rungs.forEach((rung) => {
-    if (rung.kind !== 'ton' || !rung.tags.length) return;
-    const timerName = rung.tags[rung.tags.length - 1];
-    const enable = conditionExpr(rung.tags.slice(0, -1), rung.invs.slice(0, -1));
-    if (!timerEnables[timerName]) timerEnables[timerName] = [];
-    timerEnables[timerName].push('(' + enable + ')');
-    rung.timerName = timerName;
-    rung.skip = !!timerSeen[timerName];
-    timerSeen[timerName] = true;
+  const groups = {};
+  rungs.forEach((rung, index) => {
+    if (!['TON', 'TOF', 'RTO'].includes(rung.kind) || rung.contacts.length < 1) return;
+    const name = rung.contacts[rung.contacts.length - 1].text;
+    if (!groups[name]) groups[name] = { kind: rung.kind, indexes: [], enables: [], preset: null, first: index };
+    groups[name].indexes.push(index);
+    let conds = rung.contacts.slice(0, -1);
+    if (conds.length && /^-?\d+(\.\d+)?$/.test(conds[conds.length - 1].text)) {
+      groups[name].preset = conds[conds.length - 1].text;
+      conds = conds.slice(0, -1);
+    }
+    groups[name].enables.push('(' + seriesExpr(conds) + ')');
+    rung.skipTimer = index !== groups[name].first;
   });
 
-  if (rungs.length) {
-    logic.push('var _seqLock = false;');
-    Object.keys(timerEnables).forEach((timerName) => {
-      logic.push(`if (typeof ${timerName} === 'undefined') ${timerName} = { EN: false, TT: false, DN: false, ACC: 0, PRE: 10000, _dn: false, _ran: false };`);
-      logic.push(`${timerName}._dn = !!${timerName}.DN;`);
-      logic.push(`${timerName}._ran = false;`);
-    });
-  }
+  const coilShape = {};
+  rungs.forEach((rung) => {
+    if (rung.kind !== 'OTE' || rung.contacts.length < 1) return;
+    const out = rung.contacts[rung.contacts.length - 1].text;
+    const expr = seriesExpr(rung.contacts.slice(0, -1));
+    if (!coilShape[out]) coilShape[out] = { high: false, low: false };
+    if (isHighExpr(expr)) coilShape[out].high = true;
+    if (isLowExpr(expr)) coilShape[out].low = true;
+  });
 
-  for (const rung of rungs) {
-    if (rung.kind === 'ton') {
-      if (rung.skip || !rung.timerName) continue;
-      logic.push(...timerBlock(rung.timerName, timerEnables[rung.timerName].join(' || ')));
-      continue;
+  const names = [];
+  const logic = ['_beginScan();'];
+  const st = [];
+  decls.forEach((d) => {
+    logic.push('_decl(' + jsName(d.type) + ', ' + jsName(d.name) + ', ' + d.len + ');');
+    st.push(d.type + ' ' + d.name + (d.len ? '[' + d.len + ']' : '') + ';');
+    names.push(d.name);
+  });
+
+  rungs.forEach((rung) => {
+    rung.contacts.forEach((c) => basesIn(c.text).forEach((n) => names.push(n)));
+  });
+  logic.push('_ensure(' + JSON.stringify([...new Set(names)]) + ');');
+
+  rungs.forEach((rung) => {
+    if (!rung.contacts.length) return;
+    const kind = rung.kind;
+    if (['TON', 'TOF', 'RTO'].includes(kind)) {
+      if (rung.skipTimer) return;
+      const name = rung.contacts[rung.contacts.length - 1].text;
+      const group = groups[name];
+      const enable = group.enables.join(' || ') || 'true';
+      const preset = group.preset == null ? 'null' : group.preset;
+      const fn = kind === 'TON' ? '_ton' : (kind === 'TOF' ? '_tof' : '_rto');
+      logic.push(fn + '(' + jsName(name) + ', ' + enable + ', ' + preset + ');');
+      st.push(name + ' ' + kind + ' enable ' + enable + ';');
+      return;
     }
-    if (!rung.tags.length) continue;
-    const coil = rung.tags[rung.tags.length - 1];
-    const conditions = rung.tags.slice(0, -1);
-    const invs = rung.invs.slice(0, -1);
-    if (conditions.length) {
-      const expr = conditionExpr(conditions, invs);
-      const alreadySetTrue = logic.some(l => l.includes(coil + ' = true'));
-      if (coil === 'Rise_Edge') {
-        logic.push(`Rise_Edge = (${expr}) && !AI_Run_WasHigh;`);
-      } else if (coil.startsWith('Step_')) {
-        const doneTimers = expr.match(/[A-Za-z_][\w]*\.DN/g) || [];
-        const seen = exposeDone(expr);
-        logic.push(`if (!_seqLock && (${seen})) {`);
-        logic.push(`  if (!${coil}) {`);
-        logic.push(`    Step_Red = false; Step_Green = false; Step_Yellow = false;`);
-        logic.push(`    ${coil} = true;`);
-        logic.push(`    _seqLock = true;`);
-        doneTimers.forEach((bit) => {
-          const timerName = bit.slice(0, -3);
-          const again = (timerEnables[timerName] || ['false']).join(' || ');
-          logic.push(`    if (typeof ${timerName} !== 'undefined') {`);
-          logic.push(`      ${timerName}.DN = false; ${timerName}._dn = false; ${timerName}.ACC = 0; ${timerName}.TT = false; ${timerName}.EN = false;`);
-          logic.push(`      if (${timerName}._ran && (${again})) {`);
-          logic.push(`        ${timerName}.EN = true;`);
-          logic.push(`        if (${timerName}.ACC < ${timerName}.PRE) { ${timerName}.ACC += 100; ${timerName}.TT = true; ${timerName}.DN = false; }`);
-          logic.push(`      }`);
-          logic.push(`    }`);
-        });
-        logic.push(`  }`);
-        logic.push(`}`);
-      } else if (expr.includes('>=') || expr.includes('<=')) {
-        if (!alreadySetTrue && expr.includes('>=')) {
-          logic.push(`if (${expr}) ${coil} = true;`);
+    const out = rung.contacts[rung.contacts.length - 1];
+    const head = rung.contacts.slice(0, -1);
+    if (kind === 'OTE') {
+      const expr = seriesExpr(head);
+      if (out.text.startsWith('Step_')) {
+        const dones = [];
+        const re = /([A-Za-z_]\w*)\.DN/g;
+        let m;
+        while ((m = re.exec(expr))) dones.push(m[1]);
+        logic.push('_step(' + jsName(out.text) + ', ' + expr + ', ' + JSON.stringify([...new Set(dones)]) + ');');
+        st.push(out.text + ' step := ' + expr + ';');
+      } else if (coilShape[out.text] && coilShape[out.text].high && coilShape[out.text].low) {
+        if (isHighExpr(expr)) {
+          logic.push('_hystSet(' + jsName(out.text) + ', ' + expr + ');');
+          st.push('IF ' + expr + ' THEN ' + out.text + ' := TRUE; END_IF;');
         } else {
-          logic.push(`if (${expr}) ${coil} = false;`);
+          logic.push('_hystClr(' + jsName(out.text) + ', ' + expr + ');');
+          st.push('IF ' + expr + ' THEN ' + out.text + ' := FALSE; END_IF;');
         }
       } else {
-        logic.push(`${coil} = (${expr});`);
+        logic.push('_ote(' + jsName(out.text) + ', ' + expr + ');');
+        st.push(out.text + ' := ' + expr + ';');
       }
-    } else {
-      logic.push(`${coil} = true;`);
+      return;
     }
+    if (kind === 'OTL' || kind === 'OTU' || kind === 'ONS') {
+      const expr = seriesExpr(head);
+      const fn = kind === 'OTL' ? '_otl' : (kind === 'OTU' ? '_otu' : '_ons');
+      logic.push(fn + '(' + jsName(out.text) + ', ' + expr + ');');
+      st.push(out.text + ' ' + kind + ' ' + expr + ';');
+      return;
+    }
+    if (kind === 'CTU' || kind === 'CTD' || kind === 'RES') {
+      let conds = head.slice();
+      let preset = 'null';
+      if (kind !== 'RES' && conds.length && /^-?\d+(\.\d+)?$/.test(conds[conds.length - 1].text)) {
+        preset = conds[conds.length - 1].text;
+        conds = conds.slice(0, -1);
+      }
+      const expr = seriesExpr(conds);
+      const fn = kind === 'CTU' ? '_ctu' : (kind === 'CTD' ? '_ctd' : '_res');
+      if (kind === 'RES') logic.push('_res(' + jsName(out.text) + ', ' + expr + ');');
+      else logic.push(fn + '(' + jsName(out.text) + ', ' + expr + ', ' + preset + ');');
+      st.push(out.text + ' ' + kind + ' ' + expr + ';');
+      return;
+    }
+    if (kind === 'MOV') {
+      const src = head.length ? head[head.length - 1] : { text: '0', inv: false };
+      const conds = head.slice(0, -1);
+      logic.push('_mov(' + jsName(out.text) + ', ' + src.text + ', ' + seriesExpr(conds) + ');');
+      st.push('IF ' + seriesExpr(conds) + ' THEN ' + out.text + ' := ' + src.text + '; END_IF;');
+      return;
+    }
+    if (['ADD', 'SUB', 'MUL', 'DIV'].includes(kind)) {
+      const b = head.length >= 1 ? head[head.length - 1] : { text: '0' };
+      const a = head.length >= 2 ? head[head.length - 2] : { text: '0' };
+      const conds = head.slice(0, Math.max(0, head.length - 2));
+      const fn = kind === 'ADD' ? '_add' : (kind === 'SUB' ? '_sub' : (kind === 'MUL' ? '_mul' : '_div'));
+      logic.push(fn + '(' + jsName(out.text) + ', ' + a.text + ', ' + b.text + ', ' + seriesExpr(conds) + ');');
+      st.push(out.text + ' := ' + a.text + ' ' + kind + ' ' + b.text + ';');
+    }
+  });
+
+  if (rungs.length === 0 && decls.length === 0) {
+    logic.push('_ensure(["Start_PB","Stop_PB","Enable_SW","EStop_Latched","Auto_Mode","Motor_Run","Run_Lamp","Fault"]);');
+    logic.push('_ote("Motor_Run", (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched && Auto_Mode);');
+    logic.push('_ote("Run_Lamp", Motor_Run);');
+    logic.push('_ote("Fault", EStop_Latched);');
+    st.push('Motor_Run := (Start_PB OR Motor_Run) AND Stop_PB AND Enable_SW AND NOT EStop_Latched AND Auto_Mode;');
   }
 
-  if (!logic.length) {
-    logic.push('Motor_Run = (Start_PB || Motor_Run) && Stop_PB && Enable_SW && !EStop_Latched && Auto_Mode;');
-    logic.push('Run_Lamp = Motor_Run;');
-    logic.push('Fault = EStop_Latched;');
-  }
-
-  logic.push('DO_1 = Motor_Run;');
-  logic.push('DO_3 = Run_Lamp;');
-  logic.push('DO_6 = Fault;');
+  lastST = st.join('\n');
   return logic.join('\n');
 }
 
-function toStructuredText(code) {
-  return code
-    .split('\n')
-    .filter(line => line.includes('=') && !line.trim().startsWith('//'))
-    .map(line => {
-      let safe = line
-        .replace(/>=/g, '__GTE__')
-        .replace(/<=/g, '__LTE__')
-        .replace(/=/g, ':=')
-        .replace(/__GTE__/g, '>=')
-        .replace(/__LTE__/g, '<=')
-        .replace(/\|\|/g, 'OR')
-        .replace(/&&/g, 'AND')
-        .replace(/!/g, 'NOT ')
-        .trim();
-      return safe;
-    })
-    .join('\n');
+function toStructuredText() {
+  return lastST;
 }
 
 function highlight(name, isXIC = true) {
@@ -535,7 +864,7 @@ function renderLadder() {
 }
 
 function updateST() {
-  document.getElementById('stView').textContent = toStructuredText(currentLogic);
+  document.getElementById('stView').textContent = lastST;
 }
 
 function updateModeStatus(name, isOn) {
@@ -564,6 +893,7 @@ function updatePanel() {
     document.getElementById('timerStatus').textContent = t.TT ? 'Timing' : (t.DN ? 'Done' : 'Idle');
   }
   document.getElementById('scans').textContent = scanCount;
+  updateInstrStatus();
   updateModeStatus('Remote', tags.Remote);
   updateModeStatus('Enable', tags.Enable_SW);
   updateModeStatus('Cycle_Enable', tags.Cycle_Enable);
