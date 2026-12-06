@@ -1466,7 +1466,7 @@ function retryableLadderError(message) {
 }
 async function postWizard(body) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 120000);
+  const timer = setTimeout(() => ctrl.abort(), 200000);
   try {
     const res = await fetch('/api/ladder', {
       method: 'POST',
