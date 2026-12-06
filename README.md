@@ -1,6 +1,6 @@
 # PLC Sim
 
-Browser trainer at https://plcsim.scadatoolbox.com. Version 0.45.
+Browser trainer at https://plcsim.scadatoolbox.com. Version 0.46.
 
 This page is not Studio 5000, and it does not open `.ACD` files. Export writes a PLC Sim XML file. Import reads that XML, or a small CSV record list.
 
@@ -9,7 +9,7 @@ This page is not Studio 5000, and it does not open `.ACD` files. Export writes a
 The root element is `plcsim`. A file from Export looks like this:
 
 ```xml
-<plcsim version="0.45">
+<plcsim version="0.46">
   <note>PLC Sim exchange. Not a Studio 5000 ACD file.</note>
   <tag type="BOOL" name="Flag"/>
   <tag type="INT" name="Count"/>
@@ -46,7 +46,7 @@ The root element is `plcsim`. A file from Export looks like this:
 The first field is the record type. A line that starts with `#` is a comment.
 
 ```csv
-PLCSIM,0.45
+PLCSIM,0.46
 TAG,BOOL,Flag
 TAG,INT,Count
 TAG,DINT,Buf,4
@@ -70,5 +70,5 @@ Quote a field that contains a comma. `LINE,` followed by one editor line is also
 
 - It does not open, save, or claim compatibility with Studio 5000 `.ACD` projects.
 - The graphical ladder can add a contact, coil, timer, or sequencer, and it stays in step with the ASCII editor. The function block and SFC views are live pictures.
-- There is one add-on instruction, one user-defined type, one continuous task, and one periodic task.
+- There is one add-on instruction and one user-defined type. Both are edited in the boxes above the ladder. There is one continuous task and one periodic task.
 - I/O is simulated. `DI_1`–`DI_8` are panel inputs and the ladder only reads them. `DO_1`–`DO_8` change only when the program writes them. `AI_1`, `AI_2`, and `AI_3` come from the sliders. `AI_Run` is the panel ramp.
