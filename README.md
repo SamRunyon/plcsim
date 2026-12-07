@@ -70,5 +70,5 @@ Quote a field that contains a comma. `LINE,` followed by one editor line is also
 
 - It does not open, save, or claim compatibility with Studio 5000 `.ACD` projects.
 - The graphical ladder can add a contact, coil, timer, or sequencer, and it stays in step with the ASCII editor. The function block and SFC views are live pictures.
-- There is one add-on instruction and one user-defined type. Both are edited in the boxes above the ladder. There is one continuous task and one periodic task.
+- There is one add-on instruction and one user-defined type. Both are edited in the boxes below the ladder editor. There is one continuous task and one periodic task.
 - I/O is simulated. `DI_1`–`DI_8` are panel inputs and the ladder only reads them. `DO_1`–`DO_8` change only when the program writes them. `AI_1`, `AI_2`, and `AI_3` come from the sliders. `AI_Run` is the panel ramp.

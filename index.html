@@ -91,7 +91,7 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 .g-empty { color: #888; padding: 8px; }
 .graph-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 6px; }
 .graph-tools input { background: #111; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 4px 6px; width: 110px; }
-.type-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #1a1c20; border: 1px solid #3d6fbf; border-radius: 8px; padding: 8px; margin: 0 0 8px; }
+.type-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #1a1c20; border: 1px solid #3d6fbf; border-radius: 8px; padding: 8px; margin: 8px 0; }
 .type-box h3 { margin: 0 0 4px; font-size: 14px; color: #ffb86b; }
 .type-box p { margin: 0 0 6px; font-size: 12px; color: #aaa; }
 .type-row { display: flex; gap: 4px; align-items: center; margin: 3px 0; }
@@ -220,26 +220,6 @@ textarea { width: 100%; height: 280px; min-height: 150px; max-height: 600px; bac
 
   <div class="card">
     <h2>Edit Logic</h2>
-    <div class="type-box" id="typeBox">
-      <div>
-        <h3>User-Defined Type (UDT)</h3>
-        <p>One type. Members are BOOL, INT, DINT, or REAL. The tag is the name you use on a rung, such as Pump_1.Run.</p>
-        <div class="type-row"><span>Type</span><input id="udtName" value="Pump" aria-label="UDT name"><span>Tag</span><input id="udtTag" value="Pump_1" aria-label="UDT tag"></div>
-        <div id="udtMembers"></div>
-        <button class="btn btn-neutral" type="button" onclick="addUdtMember()">Add member</button>
-        <button class="btn btn-info" type="button" onclick="applyUdt()">Put UDT in ladder</button>
-      </div>
-      <div>
-        <h3>Add-On Instruction (AOI)</h3>
-        <p>One instruction. IN and OUT names are inside the block. The call wires them to panel tags. The output tag is Seal_Run, so the motor ladder is left alone.</p>
-        <div class="type-row"><span>Name</span><input id="aoiName" value="MotorSeal" aria-label="AOI name"></div>
-        <div id="aoiParams"></div>
-        <button class="btn btn-neutral" type="button" onclick="addAoiParam()">Add argument</button>
-        <button class="btn btn-info" type="button" onclick="applyAoi()">Put AOI in ladder</button>
-      </div>
-      <div class="type-note" id="typeNote">Shown here first. They are not in the ladder until you put them in. Then click Update PLC.</div>
-      <div class="type-live" id="typeLive">Nothing running yet.</div>
-    </div>
     <div class="editor-tabs">
       <button class="btn btn-info" id="tabLad" type="button" onclick="showEditor('lad')">ASCII Ladder</button>
       <button class="btn btn-neutral" id="tabSt" type="button" onclick="showEditor('st')">Structured Text</button>
@@ -321,6 +301,26 @@ IF TON_1.DN THEN
   Fault := TRUE;
 END_IF;
     </textarea>
+    <div class="type-box" id="typeBox">
+      <div>
+        <h3>User-Defined Type (UDT)</h3>
+        <p>One type. Members are BOOL, INT, DINT, or REAL. The tag is the name you use on a rung, such as Pump_1.Run.</p>
+        <div class="type-row"><span>Type</span><input id="udtName" value="Pump" aria-label="UDT name"><span>Tag</span><input id="udtTag" value="Pump_1" aria-label="UDT tag"></div>
+        <div id="udtMembers"></div>
+        <button class="btn btn-neutral" type="button" onclick="addUdtMember()">Add member</button>
+        <button class="btn btn-info" type="button" onclick="applyUdt()">Put UDT in ladder</button>
+      </div>
+      <div>
+        <h3>Add-On Instruction (AOI)</h3>
+        <p>One instruction. IN and OUT names are inside the block. The call wires them to panel tags. The output tag is Seal_Run, so the motor ladder is left alone.</p>
+        <div class="type-row"><span>Name</span><input id="aoiName" value="MotorSeal" aria-label="AOI name"></div>
+        <div id="aoiParams"></div>
+        <button class="btn btn-neutral" type="button" onclick="addAoiParam()">Add argument</button>
+        <button class="btn btn-info" type="button" onclick="applyAoi()">Put AOI in ladder</button>
+      </div>
+      <div class="type-note" id="typeNote">Shown here first. They are not in the ladder until you put them in. Then click Update PLC.</div>
+      <div class="type-live" id="typeLive">Nothing running yet.</div>
+    </div>
     <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
     <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
     <button class="btn btn-start" onclick="runStructuredText()">Run Structured Text</button>
@@ -404,11 +404,11 @@ END_IF;
     <div class="tip"><strong>HOA tags</strong><br>Hand_Mode, Off_Mode, Auto_Mode are set by the HOA knob. Use them in your ladder to allow different control modes.</div>
     <div class="tip"><strong>Always click Update PLC</strong><br>Changes in the ladder box do not run until you click the Update PLC button.</div>
     <div class="tip"><strong>Tag names</strong><br>Use the exact tag names shown on the control panel (Start_PB, Motor_Run, AI_Run, Warning, etc.).</div>
-    <div class="tip"><strong>Data types</strong><br>The User-Defined Type box above the ladder edits the one UDT. Put UDT in ladder writes the block, then click Update PLC. A tag member is <code>Pump_1.Run</code>. Other declarations still go on their own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>.</div>
+    <div class="tip"><strong>Data types</strong><br>The User-Defined Type box below the ladder editor edits the one UDT. Put UDT in ladder writes the block, then click Update PLC. A tag member is <code>Pump_1.Run</code>. Other declarations still go on their own line: <code>DINT Total</code>, <code>REAL Rate</code>, <code>INT Count</code>, <code>BOOL Flag</code>, <code>DINT Buf[4]</code>.</div>
     <div class="tip"><strong>Sequencer (SQO)</strong><br><code>| Start_PB 3 SQO_1<br>|----] [--------(SQO)-----|</code><br>Each rising edge moves .POS from 0 to 1, 2, then .LEN. .LEN is the number on the rung, or 3 when the number is left off. .EN follows the rung. .DN turns on when .POS reaches .LEN and can drive a coil. The next rising edge returns .POS to 1. Later rungs can use .POS, .EN, and .DN.<br>A step list still drives one output per position:<br><code>SQO Light<br>STEP Red_Lamp<br>STEP Green_Lamp<br>STEP Yellow_Lamp<br>END_SQO<br>| 1000 TON_1<br>|----(TON)-----|<br>| TON_1.DN Light<br>|----] [----(SQO)-----|</code><br>Position starts at the first step. Each timer done or other rising rung advances one step and loops. .DN of the timer is reset so the next step can time.</div>
     <div class="tip"><strong>Structured text</strong><br>Open the Structured Text tab, write IF / assignments / compares / <code>TON_1(Start_PB, 1000);</code>, then click Run Structured Text. The ASCII ladder stays in its editor. Equivalent Structured Text under the ladder is a view of the ladder. It does not replace the editor.</div>
     <div class="tip"><strong>Tasks</strong><br><code>TASK CONTINUOUS MainTask</code> runs every scan. <code>TASK PERIODIC SlowTask 1000</code> runs on that millisecond interval. The panel shows which task is running and the last periodic run time.</div>
-    <div class="tip"><strong>Add-On Instruction</strong><br>The Add-On Instruction box above the ladder edits the one AOI. Put AOI in ladder writes the block and a call rung, then click Update PLC. IN and OUT names stay inside the block. The call lists outside tags in that same order. The box uses Seal_Run for the output so the motor rungs stay as they are. One AOI definition.</div>
+    <div class="tip"><strong>Add-On Instruction</strong><br>The Add-On Instruction box below the ladder editor edits the one AOI. Put AOI in ladder writes the block and a call rung, then click Update PLC. IN and OUT names stay inside the block. The call lists outside tags in that same order. The box uses Seal_Run for the output so the motor rungs stay as they are. One AOI definition.</div>
     <div class="tip"><strong>I/O</strong><br>DI_1 through DI_8 are panel inputs. The ladder reads them and a rung cannot write them. DO_1 through DO_8 are outputs. Only a rung writes them, and nothing maps a coil onto an output by itself. AI_1, AI_2, and AI_3 come from the sliders. AI_Run is the panel ramp.</div>
     <div class="tip"><strong>Graphical ladder</strong><br>Add a rung, then a contact, coil, TON, or SQO. The tag box names the bit or instruction. The number box is the timer preset or the sequencer length. Add seal puts the coil around the first contact. The ASCII editor and the picture stay in step. Click Update PLC to run it.</div>
     <div class="tip"><strong>Import and export</strong><br>Export writes <code>plcsim-program.xml</code>. This is not a Studio 5000 .ACD file. Import accepts that XML, or a CSV record list. See the bottom of this page and the README. Full .ACD projects are outside this trainer.</div>
