@@ -301,6 +301,20 @@ IF TON_1.DN THEN
   Fault := TRUE;
 END_IF;
     </textarea>
+    <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
+    <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
+    <button class="btn btn-start" onclick="runStructuredText()">Run Structured Text</button>
+    <button class="btn btn-info" onclick="openWizard()">Ladder Wizard</button>
+    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
+    <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
+    <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
+    <button class="btn btn-neutral" onclick="loadLadder()">Load</button>
+    <button class="btn btn-neutral" onclick="deleteLadder()">Delete</button>
+    <button class="btn btn-neutral" onclick="exportProgram()">Export</button>
+    <button class="btn btn-neutral" onclick="document.getElementById('importFile').click()">Import</button>
+    <input id="importFile" type="file" accept=".xml,.csv,.txt" style="display:none" onchange="importProgramFile(this)">
+    <select id="savedList" style="margin-left:6px; padding:4px; background:#333; color:#fff; border:1px solid #555; border-radius:4px;" onchange="loadSelected()"></select>
+    <div id="error"></div>
     <div class="type-box" id="typeBox">
       <div>
         <h3>User-Defined Type (UDT)</h3>
@@ -321,20 +335,6 @@ END_IF;
       <div class="type-note" id="typeNote">Shown here first. They are not in the ladder until you put them in. Then click Update PLC.</div>
       <div class="type-live" id="typeLive">Nothing running yet.</div>
     </div>
-    <button class="btn btn-start" onclick="updatePLC()">Update PLC</button>
-    <button class="btn btn-neutral" onclick="newLadder()">New Ladder</button>
-    <button class="btn btn-start" onclick="runStructuredText()">Run Structured Text</button>
-    <button class="btn btn-info" onclick="openWizard()">Ladder Wizard</button>
-    <button class="btn btn-neutral" onclick="openMonitor()">Open Live Window</button>
-    <button class="btn btn-info" onclick="openCheat()">Ladder Symbols / How to use</button>
-    <button class="btn btn-neutral" onclick="saveLadder()">Save</button>
-    <button class="btn btn-neutral" onclick="loadLadder()">Load</button>
-    <button class="btn btn-neutral" onclick="deleteLadder()">Delete</button>
-    <button class="btn btn-neutral" onclick="exportProgram()">Export</button>
-    <button class="btn btn-neutral" onclick="document.getElementById('importFile').click()">Import</button>
-    <input id="importFile" type="file" accept=".xml,.csv,.txt" style="display:none" onchange="importProgramFile(this)">
-    <select id="savedList" style="margin-left:6px; padding:4px; background:#333; color:#fff; border:1px solid #555; border-radius:4px;" onchange="loadSelected()"></select>
-    <div id="error"></div>
 
     <h2 style="margin-top:12px;">Equivalent Structured Text</h2>
     <div class="st-view" id="stView"></div>
